@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tap-a-Word Captions</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+<style>
+:root{--bg:#f3f6fa;--surface:#fff;--ink:#14213d;--muted:#5b6784;--line:#d5dce8;--accent:#2a6fdb;--accent-ink:#fff;--mark:#ffe27a;--mark-ink:#14213d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1626;--surface:#18223a;--ink:#e8edf7;--muted:#9aa7c4;--line:#2b3858;--accent:#6ea3ff;--accent-ink:#0f1626;--mark:#6b5a14;--mark-ink:#fff6d6;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1626;--surface:#18223a;--ink:#e8edf7;--muted:#9aa7c4;--line:#2b3858;--accent:#6ea3ff;--accent-ink:#0f1626;--mark:#6b5a14;--mark-ink:#fff6d6;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:4px 0 14px}
+.pick{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.pick label{flex:1 1 140px;background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:12px;text-align:center;font-size:.9rem;cursor:pointer}
+.pick label.done{border-style:solid;border-color:var(--accent)}
+.pick input{display:none}
+video{width:100%;max-height:50vh;background:#000;border-radius:10px;display:block}
+#cap{min-height:5.5rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:10px;padding:14px;font-size:1.25rem;line-height:1.6}
+#cap .hint{color:var(--muted);font-size:.95rem}
+.w{display:inline-block;padding:0 3px;margin:0 1px;border-radius:5px;cursor:pointer}
+.w:active{background:var(--line)}
+.w.saved{background:var(--mark);color:var(--mark-ink)}
+#auth{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}#who{color:var(--muted);font-size:.9rem}#auth button.main{flex:none}[hidden]{display:none!important}
+h2{font-size:1rem;margin:22px 0 8px}
+#list{list-style:none;margin:0;padding:0}
+#list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+#list b{font-size:1.05rem}
+#list .s{color:var(--muted);font-size:.85rem;margin-top:2px}
+.empty{color:var(--muted);font-size:.9rem}
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .2s;max-width:720px;margin:0 auto;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+#sheet.open{transform:none}
+#sheet .word{font-size:1.4rem;font-weight:700}
+#sheet .ctx{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
+#sheet input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;margin-top:10px}
+button{font:inherit;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--line);color:var(--ink)}
+button.main{background:var(--accent);color:var(--accent-ink);flex:1}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<h1>Tap-a-Word Captions</h1>
+<div id="auth"><button class="main" id="login">Sign in with Google</button><span id="who"></span><button id="logout" hidden>Sign out</button></div>
+<div class="pick">
+  <label id="lv">1. Choose video<input id="video" type="file" accept="video/*"></label>
+  <label id="lc">2. Choose captions (.srt / .vtt)<input id="subs" type="file" accept=".srt,.vtt,text/*"></label>
+</div>
+<video id="player" controls playsinline></video>
+<div id="cap"><span class="hint">Captions appear here. Tap any word to write its meaning.</span></div>
+<h2>My words</h2>
+<ul id="list"></ul>
+</main>
+
+<div id="sheet" role="dialog" aria-label="Word meaning">
+  <div class="word" id="sw"></div>
+  <div class="ctx" id="sc"></div>
+  <input id="sm" type="text" placeholder="Meaning in this sentence" autocomplete="off">
+  <div class="row">
+    <button class="main" id="save">Save</button>
+    <button id="del">Delete</button>
+    <button id="close">Close</button>
+  </div>
+</div>
+
+<script>
+var KEY = "captionWords";
+var cues = [], cur = -1, words = [], active = null;
+var player = document.getElementById("player");
+var cap = document.getElementById("cap");
+
+function load() { try { words = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { words = []; } }
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(words)); } catch (e) {} }
+function norm(w) { return w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, ""); }
+function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+function toSec(t) {
+  var p = t.trim().replace(",", ".").split(":").map(parseFloat);
+  while (p.length < 3) p.unshift(0);
+  return p[0] * 3600 + p[1] * 60 + p[2];
+}
+function parseSubs(text) {
+  var out = [];
+  text.replace(/\r/g, "").split(/\n\s*\n/).forEach(function (block) {
+    var lines = block.split("\n"), i = 0;
+    while (i < lines.length && lines[i].indexOf("-->") < 0) i++;
+    if (i >= lines.length) return;
+    var t = lines[i].split("-->");
+    var body = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (body) out.push({ s: toSec(t[0]), e: toSec(t[1].trim().split(" ")[0]), text: body });
+  });
+  return out;
+}
+
+function render(text) {
+  if (!text) { cap.innerHTML = ""; return; }
+  cap.innerHTML = text.split(/\s+/).map(function (raw) {
+    var k = norm(raw);
+    var saved = words.some(function (x) { return x.word === k; });
+    return '<span class="w' + (saved ? " saved" : "") + '" data-w="' + esc(raw) + '">' + esc(raw) + "</span>";
+  }).join(" ");
+}
+function sync() {
+  var t = player.currentTime, idx = -1;
+  for (var i = 0; i < cues.length; i++) { if (t >= cues[i].s && t <= cues[i].e) { idx = i; break; } }
+  if (idx !== cur) { cur = idx; render(idx >= 0 ? cues[idx].text : ""); }
+}
+function list() {
+  var ul = document.getElementById("list");
+  if (!words.length) { ul.innerHTML = '<li class="empty">No words yet. Tap a word in the caption to add one.</li>'; return; }
+  ul.innerHTML = words.map(function (x) {
+    return "<li><b>" + esc(x.word) + "</b> – " + esc(x.meaning) + '<div class="s">' + esc(x.sentence) + "</div></li>";
+  }).join("");
+}
+
+cap.addEventListener("click", function (e) {
+  var el = e.target.closest(".w");
+  if (!el) return;
+  player.pause();
+  var k = norm(el.dataset.w), sentence = cues[cur] ? cues[cur].text : "";
+  var found = words.filter(function (x) { return x.word === k && x.sentence === sentence; })[0];
+  active = { word: k, sentence: sentence };
+  document.getElementById("sw").textContent = k;
+  document.getElementById("sc").textContent = "“" + sentence + "”";
+  document.getElementById("sm").value = found ? found.meaning : "";
+  document.getElementById("sheet").classList.add("open");
+  document.getElementById("sm").focus();
+});
+function closeSheet() { document.getElementById("sheet").classList.remove("open"); active = null; }
+document.getElementById("close").onclick = closeSheet;
+document.getElementById("save").onclick = function () {
+  var m = document.getElementById("sm").value.trim();
+  if (!active || !m) return;
+  var found = words.filter(function (x) { return x.word === active.word && x.sentence === active.sentence; })[0];
+  if (found) found.meaning = m; else words.unshift({ word: active.word, sentence: active.sentence, meaning: m });
+  persist(); list(); closeSheet(); render(cues[cur] ? cues[cur].text : "");
+};
+document.getElementById("del").onclick = function () {
+  if (!active) return;
+  words = words.filter(function (x) { return !(x.word === active.word && x.sentence === active.sentence); });
+  persist(); list(); closeSheet(); render(cues[cur] ? cues[cur].text : "");
+};
+
+document.getElementById("video").onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  player.src = URL.createObjectURL(f);
+  document.getElementById("lv").classList.add("done");
+};
+document.getElementById("subs").onchange = function (e) {
+  var f = e.target.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function () { cues = parseSubs(r.result); cur = -1; document.getElementById("lc").classList.add("done"); sync(); };
+  r.readAsText(f);
+};
+player.addEventListener("timeupdate", sync);
+player.addEventListener("seeked", sync);
+
+load(); list();
+</script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+
+// Paste your own values from Firebase: Project settings > Your apps > Web app
+const firebaseConfig = {
+  apiKey: "AIzaSyAn5dEdjwlGxyeLO3bY9COJYIcVmc82Q3A",
+  authDomain: "thebestlearning.firebaseapp.com",
+  projectId: "thebestlearning",
+  appId: "1:1004702455188:web:36cff87f175cd624d76b81"
+};
+
+const auth = getAuth(initializeApp(firebaseConfig));
+const $ = (id) => document.getElementById(id);
+
+$("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert("Sign-in failed: " + e.code));
+$("logout").onclick = () => signOut(auth);
+
+onAuthStateChanged(auth, (user) => {
+  $("login").hidden = !!user;
+  $("logout").hidden = !user;
+  $("who").textContent = user ? (user.displayName || user.email) : "Not signed in";
+  KEY = user ? "captionWords_" + user.uid : "captionWords";
+  load(); list(); render(cues[cur] ? cues[cur].text : "");
+});
+</script>
+</body>
+</html>
