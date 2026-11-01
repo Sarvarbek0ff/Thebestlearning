@@ -3,167 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tap-a-Word Captions</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>💬</text></svg>">
+<meta name="theme-color" content="#3b6ef5">
+<title>TheBestLearning</title>
 <style>
-:root{--bg:#f3f6fa;--surface:#fff;--ink:#14213d;--muted:#5b6784;--line:#d5dce8;--accent:#2a6fdb;--accent-ink:#fff;--mark:#ffe27a;--mark-ink:#14213d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1626;--surface:#18223a;--ink:#e8edf7;--muted:#9aa7c4;--line:#2b3858;--accent:#6ea3ff;--accent-ink:#0f1626;--mark:#6b5a14;--mark-ink:#fff6d6;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f1626;--surface:#18223a;--ink:#e8edf7;--muted:#9aa7c4;--line:#2b3858;--accent:#6ea3ff;--accent-ink:#0f1626;--mark:#6b5a14;--mark-ink:#fff6d6;color-scheme:dark}
-*,*::before,*::after{box-sizing:inherit}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5}
-main{max-width:720px;margin:0 auto;padding:16px}
-h1{font-size:1.3rem;margin:4px 0 14px}
-.pick{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.pick label{flex:1 1 140px;background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:12px;text-align:center;font-size:.9rem;cursor:pointer}
-.pick label.done{border-style:solid;border-color:var(--accent)}
-.pick input{display:none}
-video{width:100%;max-height:50vh;background:#000;border-radius:10px;display:block}
-#cap{min-height:5.5rem;background:var(--surface);border:1px solid var(--line);border-radius:10px;margin-top:10px;padding:14px;font-size:1.25rem;line-height:1.6}
-#cap .hint{color:var(--muted);font-size:.95rem}
-.w{display:inline-block;padding:0 3px;margin:0 1px;border-radius:5px;cursor:pointer}
-.w:active{background:var(--line)}
-.w.saved{background:var(--mark);color:var(--mark-ink)}
-#auth{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}#who{color:var(--muted);font-size:.9rem}#auth button.main{flex:none}[hidden]{display:none!important}
-h2{font-size:1rem;margin:22px 0 8px}
-#list{list-style:none;margin:0;padding:0}
-#list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
-#list b{font-size:1.05rem}
-#list .s{color:var(--muted);font-size:.85rem;margin-top:2px}
-.empty{color:var(--muted);font-size:.9rem}
-#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));transform:translateY(105%);transition:transform .2s;max-width:720px;margin:0 auto;box-shadow:0 -8px 24px rgba(0,0,0,.18)}
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#667394;--line:#e1e6f0;--a:#3b6ef5;--b:#7b4dff;--mark:#ffe27a;--grad:linear-gradient(135deg,var(--a),var(--b))}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1424;--card:#171f36;--ink:#e9eefb;--muted:#9aa7c7;--line:#27314f;--a:#4f7bff;--b:#8a63ff;--mark:#6b5a14;color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5;overflow:hidden}
+[hidden]{display:none!important}
+button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
+input{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;text-align:center}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(20,33,61,.06)}
+/* login */
+#gate{position:fixed;inset:0;overflow:auto;background:var(--grad);display:flex;align-items:center;justify-content:center;padding:20px calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) 20px}
+#gate .card{width:100%;max-width:400px;padding:24px}
+#gate h1{margin:0;font-size:1.5rem}
+#gate p.sub{margin:4px 0 16px;color:var(--muted);font-size:.95rem}
+.tabs{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:14px}
+.tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;color:var(--muted)}
+.tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.f{display:grid;gap:10px;margin-bottom:12px}
+.or{text-align:center;color:var(--muted);font-size:.85rem;margin:12px 0}
+#err{color:#d6336c;font-size:.9rem;min-height:1.3em;margin:0 0 8px}
+/* app */
+#track{display:flex;width:200%;height:calc(100dvh - 64px - env(safe-area-inset-bottom,0px));transition:transform .3s ease}
+.view{width:50%;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 24px}
+.in{max-width:620px;margin:0 auto}
+#nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--card);border-top:1px solid var(--line)}
+#nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;color:var(--muted)}
+#nav button.on{color:var(--a);font-weight:600}
+#nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero{background:var(--grad);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px}
+.hero h2{margin:0 0 4px;font-size:1.35rem}
+.hero p{margin:0;opacity:.9;font-size:.95rem}
+.up{display:flex;align-items:center;gap:12px;border:2px dashed var(--a);border-radius:16px;padding:16px;margin-bottom:10px;cursor:pointer;background:var(--card)}
+.up b{display:block}.up span{color:var(--muted);font-size:.85rem}
+.up .ic{width:44px;height:44px;border-radius:12px;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:1.4rem}
+#status{font-size:.9rem;color:var(--muted);margin:0 0 10px}
+#status.bad{color:#d6336c}
+video{width:100%;max-height:42vh;background:#000;border-radius:14px;display:block}
+#transcript{position:relative;margin-top:12px;height:34vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
+.seg{margin:0 0 10px;font-size:1.05rem;line-height:1.9;opacity:.45;transition:opacity .2s}
+.seg.act{opacity:1;font-size:1.2rem}
+.w{display:inline-block;padding:0 4px;margin:0 1px;border-radius:6px;cursor:pointer;border:2px solid transparent}
+.w.saved{text-decoration:underline dotted var(--a);text-underline-offset:4px}
+.w.now{background:var(--mark);border-color:var(--a);color:var(--ink)}
+.hint{color:var(--muted);margin:0}
+/* profile */
+.ban{height:110px;border-radius:20px;background:var(--grad)}
+.me{margin:-46px 0 14px;text-align:center}
+.av{width:92px;height:92px;border-radius:50%;border:4px solid var(--bg);background:var(--a);color:#fff;font-size:2.2rem;font-weight:700;display:grid;place-items:center;margin:0 auto 8px;overflow:hidden}
+.av img{width:100%;height:100%;object-fit:cover}
+.me h2{margin:0;font-size:1.3rem}.me p{margin:0;color:var(--muted);font-size:.9rem}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stats .card{text-align:center;padding:14px}.stats b{display:block;font-size:1.6rem}.stats span{color:var(--muted);font-size:.85rem}
+h3{margin:18px 2px 8px;font-size:1.05rem}
+#list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+#list li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+#list .t{flex:1}#list small{display:block;color:var(--muted)}
+#list .x{color:var(--muted);font-size:1.2rem;padding:0 6px}
+/* sheet */
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .22s;z-index:5}
 #sheet.open{transform:none}
-#sheet .word{font-size:1.4rem;font-weight:700}
-#sheet .ctx{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
-#sheet input{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
-.row{display:flex;gap:8px;margin-top:10px}
-button{font:inherit;border:0;border-radius:8px;padding:10px 14px;cursor:pointer;background:var(--line);color:var(--ink)}
-button.main{background:var(--accent);color:var(--accent-ink);flex:1}
-button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#sw{font-size:1.4rem;font-weight:700}#sc{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
+.row{display:flex;gap:8px;margin-top:10px}.row .btn{padding:11px}
 </style>
 </head>
 <body>
-<main>
-<h1>Tap-a-Word Captions</h1>
-<div id="auth"><button class="main" id="login">Sign in with Google</button><span id="who"></span><button id="logout" hidden>Sign out</button></div>
-<div class="pick">
-  <label id="lv">1. Choose video<input id="video" type="file" accept="video/*"></label>
-  <label id="lc">2. Choose captions (.srt / .vtt)<input id="subs" type="file" accept=".srt,.vtt,text/*"></label>
+
+<section id="gate">
+  <div class="card">
+    <h1>TheBestLearning 🎬</h1>
+    <p class="sub">Learn English from real videos, word by word.</p>
+    <div class="tabs"><button id="tl" class="on">Log in</button><button id="ts">Sign up</button></div>
+    <div class="f">
+      <input id="nm" type="text" placeholder="Your name" autocomplete="name" hidden>
+      <input id="em" type="email" placeholder="Email" autocomplete="email">
+      <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+    </div>
+    <p id="err" role="alert"></p>
+    <button class="btn" id="go">Log in</button>
+    <div class="or">or</div>
+    <button class="btn alt" id="gg">Continue with Google</button>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <div id="track">
+    <main class="view" id="home"><div class="in">
+      <div class="hero"><h2 id="hi">Hi 👋</h2><p>Upload an English video. Captions appear automatically and follow every word.</p></div>
+      <label class="up"><div class="ic">⬆</div><div><b>Upload a video</b><span>Pick a short English video from your phone</span></div><input id="file" type="file" accept="video/*" hidden></label>
+      <p id="status"></p>
+      <div id="vbox" hidden>
+        <video id="player" controls playsinline></video>
+        <div class="card" id="transcript"></div>
+      </div>
+    </div></main>
+    <main class="view" id="profile"><div class="in">
+      <div class="ban"></div>
+      <div class="me"><div class="av" id="av"></div><h2 id="pn"></h2><p id="pe"></p></div>
+      <div class="stats"><div class="card"><b id="s1">0</b><span>Words saved</span></div><div class="card"><b id="s2">0</b><span>Videos captioned</span></div></div>
+      <h3>My words</h3>
+      <ul id="list"></ul>
+      <button class="btn alt" id="out">Sign out</button>
+    </div></main>
+  </div>
+  <nav id="nav">
+    <button class="on" data-v="0"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+    <button data-v="1"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
+  </nav>
 </div>
-<video id="player" controls playsinline></video>
-<div id="cap"><span class="hint">Captions appear here. Tap any word to write its meaning.</span></div>
-<h2>My words</h2>
-<ul id="list"></ul>
-</main>
 
 <div id="sheet" role="dialog" aria-label="Word meaning">
-  <div class="word" id="sw"></div>
-  <div class="ctx" id="sc"></div>
+  <div id="sw"></div><div id="sc"></div>
   <input id="sm" type="text" placeholder="Meaning in this sentence" autocomplete="off">
-  <div class="row">
-    <button class="main" id="save">Save</button>
-    <button id="del">Delete</button>
-    <button id="close">Close</button>
-  </div>
+  <div class="row"><button class="btn" id="sv">Save</button><button class="btn alt" id="sd">Delete</button><button class="btn alt" id="sx">Close</button></div>
 </div>
 
-<script>
-var KEY = "captionWords";
-var cues = [], cur = -1, words = [], active = null;
-var player = document.getElementById("player");
-var cap = document.getElementById("cap");
-
-function load() { try { words = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { words = []; } }
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(words)); } catch (e) {} }
-function norm(w) { return w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, ""); }
-function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-
-function toSec(t) {
-  var p = t.trim().replace(",", ".").split(":").map(parseFloat);
-  while (p.length < 3) p.unshift(0);
-  return p[0] * 3600 + p[1] * 60 + p[2];
-}
-function parseSubs(text) {
-  var out = [];
-  text.replace(/\r/g, "").split(/\n\s*\n/).forEach(function (block) {
-    var lines = block.split("\n"), i = 0;
-    while (i < lines.length && lines[i].indexOf("-->") < 0) i++;
-    if (i >= lines.length) return;
-    var t = lines[i].split("-->");
-    var body = lines.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").trim();
-    if (body) out.push({ s: toSec(t[0]), e: toSec(t[1].trim().split(" ")[0]), text: body });
-  });
-  return out;
-}
-
-function render(text) {
-  if (!text) { cap.innerHTML = ""; return; }
-  cap.innerHTML = text.split(/\s+/).map(function (raw) {
-    var k = norm(raw);
-    var saved = words.some(function (x) { return x.word === k; });
-    return '<span class="w' + (saved ? " saved" : "") + '" data-w="' + esc(raw) + '">' + esc(raw) + "</span>";
-  }).join(" ");
-}
-function sync() {
-  var t = player.currentTime, idx = -1;
-  for (var i = 0; i < cues.length; i++) { if (t >= cues[i].s && t <= cues[i].e) { idx = i; break; } }
-  if (idx !== cur) { cur = idx; render(idx >= 0 ? cues[idx].text : ""); }
-}
-function list() {
-  var ul = document.getElementById("list");
-  if (!words.length) { ul.innerHTML = '<li class="empty">No words yet. Tap a word in the caption to add one.</li>'; return; }
-  ul.innerHTML = words.map(function (x) {
-    return "<li><b>" + esc(x.word) + "</b> – " + esc(x.meaning) + '<div class="s">' + esc(x.sentence) + "</div></li>";
-  }).join("");
-}
-
-cap.addEventListener("click", function (e) {
-  var el = e.target.closest(".w");
-  if (!el) return;
-  player.pause();
-  var k = norm(el.dataset.w), sentence = cues[cur] ? cues[cur].text : "";
-  var found = words.filter(function (x) { return x.word === k && x.sentence === sentence; })[0];
-  active = { word: k, sentence: sentence };
-  document.getElementById("sw").textContent = k;
-  document.getElementById("sc").textContent = "“" + sentence + "”";
-  document.getElementById("sm").value = found ? found.meaning : "";
-  document.getElementById("sheet").classList.add("open");
-  document.getElementById("sm").focus();
-});
-function closeSheet() { document.getElementById("sheet").classList.remove("open"); active = null; }
-document.getElementById("close").onclick = closeSheet;
-document.getElementById("save").onclick = function () {
-  var m = document.getElementById("sm").value.trim();
-  if (!active || !m) return;
-  var found = words.filter(function (x) { return x.word === active.word && x.sentence === active.sentence; })[0];
-  if (found) found.meaning = m; else words.unshift({ word: active.word, sentence: active.sentence, meaning: m });
-  persist(); list(); closeSheet(); render(cues[cur] ? cues[cur].text : "");
-};
-document.getElementById("del").onclick = function () {
-  if (!active) return;
-  words = words.filter(function (x) { return !(x.word === active.word && x.sentence === active.sentence); });
-  persist(); list(); closeSheet(); render(cues[cur] ? cues[cur].text : "");
-};
-
-document.getElementById("video").onchange = function (e) {
-  var f = e.target.files[0]; if (!f) return;
-  player.src = URL.createObjectURL(f);
-  document.getElementById("lv").classList.add("done");
-};
-document.getElementById("subs").onchange = function (e) {
-  var f = e.target.files[0]; if (!f) return;
-  var r = new FileReader();
-  r.onload = function () { cues = parseSubs(r.result); cur = -1; document.getElementById("lc").classList.add("done"); sync(); };
-  r.readAsText(f);
-};
-player.addEventListener("timeupdate", sync);
-player.addEventListener("seeked", sync);
-
-load(); list();
-</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 
 // Paste your own values from Firebase: Project settings > Your apps > Web app
 const firebaseConfig = {
@@ -172,20 +135,171 @@ const firebaseConfig = {
   projectId: "thebestlearning",
   appId: "1:1004702455188:web:36cff87f175cd624d76b81"
 };
-
 const auth = getAuth(initializeApp(firebaseConfig));
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+let mode = "login", KEY = "tw", words = [], segs = [], act = null, ai = -1, aj = -1, raf = 0;
+const player = $("player");
 
-$("login").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => alert("Sign-in failed: " + e.code));
-$("logout").onclick = () => signOut(auth);
+/* ---------- login ---------- */
+function setMode(m) {
+  mode = m; $("tl").classList.toggle("on", m === "login"); $("ts").classList.toggle("on", m === "signup");
+  $("nm").hidden = m === "login"; $("go").textContent = m === "login" ? "Log in" : "Create account"; $("err").textContent = "";
+}
+$("tl").onclick = () => setMode("login");
+$("ts").onclick = () => setMode("signup");
+const msg = (c) => ({ "auth/invalid-credential": "Wrong email or password.", "auth/invalid-email": "That email does not look right.", "auth/email-already-in-use": "This email already has an account. Try logging in.", "auth/weak-password": "Password must be at least 6 characters.", "auth/missing-password": "Please enter a password.", "auth/popup-closed-by-user": "", "auth/operation-not-allowed": "This sign-in method is not turned on in Firebase yet.", "auth/unauthorized-domain": "Add this website address to Firebase Authorized domains." }[c] ?? "Something went wrong (" + c + ").");
+$("go").onclick = async () => {
+  $("err").textContent = "";
+  try {
+    const email = $("em").value.trim(), pw = $("pw").value;
+    if (mode === "signup") {
+      const c = await createUserWithEmailAndPassword(auth, email, pw);
+      const n = $("nm").value.trim();
+      if (n) { await updateProfile(c.user, { displayName: n }); paint(auth.currentUser); }
+    } else await signInWithEmailAndPassword(auth, email, pw);
+  } catch (e) { $("err").textContent = msg(e.code); }
+};
+$("gg").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => { $("err").textContent = msg(e.code); });
+$("out").onclick = () => signOut(auth);
 
-onAuthStateChanged(auth, (user) => {
-  $("login").hidden = !!user;
-  $("logout").hidden = !user;
-  $("who").textContent = user ? (user.displayName || user.email) : "Not signed in";
-  KEY = user ? "captionWords_" + user.uid : "captionWords";
-  load(); list(); render(cues[cur] ? cues[cur].text : "");
+onAuthStateChanged(auth, (u) => {
+  $("gate").hidden = !!u; $("app").hidden = !u;
+  if (u) { KEY = "tw_" + u.uid; load(); paint(u); setView(0); drawList(); }
 });
+function paint(u) {
+  const name = u.displayName || u.email.split("@")[0];
+  $("hi").textContent = "Hi, " + name + " 👋";
+  $("pn").textContent = name; $("pe").textContent = u.email;
+  $("av").innerHTML = u.photoURL ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.photoURL) + '">' : esc(name[0].toUpperCase());
+}
+
+/* ---------- navigation + swipe ---------- */
+function setView(n) {
+  $("track").style.transform = "translateX(" + (n ? -50 : 0) + "%)";
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", +b.dataset.v === n));
+}
+document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => setView(+b.dataset.v)));
+let x0 = 0, y0 = 0, skip = false;
+addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; skip = !!e.target.closest("video,#sheet,input"); }, { passive: true });
+addEventListener("touchend", (e) => {
+  const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+  if (skip || $("app").hidden || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  setView(dx < 0 ? 1 : 0); // swipe left = profile, swipe right = home
+}, { passive: true });
+
+/* ---------- saved words ---------- */
+function load() { try { words = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { words = []; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(words)); } catch (e) {} drawList(); }
+function drawList() {
+  $("s1").textContent = words.length;
+  let v = 0; try { v = +localStorage.getItem(KEY + "_v") || 0; } catch (e) {}
+  $("s2").textContent = v;
+  $("list").innerHTML = words.length ? words.map((x, i) => '<li><div class="t"><b>' + esc(x.word) + "</b> – " + esc(x.meaning) + "<small>" + esc(x.sentence) + '</small></div><button class="x" data-i="' + i + '" aria-label="Delete">×</button></li>').join("") : '<li><div class="t"><small>No words yet. Tap a word in a caption to add one.</small></div></li>';
+}
+$("list").onclick = (e) => { const b = e.target.closest(".x"); if (!b) return; words.splice(+b.dataset.i, 1); save(); drawT(); };
+
+/* ---------- captions ---------- */
+const status = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "bad" : ""; };
+async function toPCM(f) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+  const buf = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
+  const n = buf.length, ch = buf.numberOfChannels, out = new Float32Array(n);
+  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch; }
+  return out;
+}
+function wav(f) {
+  const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, "RIFF"); v.setUint32(4, 36 + f.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, f.length * 2, true);
+  for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+  return new Uint8Array(b);
+}
+function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+async function api(part) {
+  const t = await auth.currentUser.getIdToken();
+  const r = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ audio: b64(wav(part)) }) });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 120) || r.status);
+  return r.json();
+}
+function add(list, off) {
+  for (const g of list || []) {
+    const text = (g.text || "").trim(); if (!text) continue;
+    const s = g.start + off, e = g.end + off;
+    let w = (g.words || []).map((x) => ({ t: (x.word || "").trim(), s: x.start + off, e: x.end + off })).filter((x) => x.t);
+    if (!w.length) { // no word times: spread evenly by word length
+      const p = text.split(/\s+/), tot = p.join("").length || 1; let c = s;
+      w = p.map((t) => { const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d }; c += d; return o; });
+    }
+    segs.push({ s, e, text, w });
+  }
+  drawT();
+}
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  player.src = URL.createObjectURL(f); $("vbox").hidden = false; segs = []; drawT();
+  try {
+    status("Preparing audio…");
+    const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
+    for (let i = 0; i < total; i++) {
+      status("Creating captions… " + (i + 1) + " / " + total);
+      const part = pcm.subarray(i * CH, (i + 1) * CH);
+      let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
+      if (peak < 0.01) continue; // silence
+      add((await api(part)).segments, i * 30);
+    }
+    status("Captions ready ✓");
+    try { localStorage.setItem(KEY + "_v", (+localStorage.getItem(KEY + "_v") || 0) + 1); } catch (x) {} drawList();
+  } catch (err) { status("Could not create captions: " + err.message, true); }
+};
+
+/* ---------- transcript + word highlight ---------- */
+function drawT() {
+  const saved = new Set(words.map((x) => x.word));
+  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '">' + g.w.map((x, j) => '<span class="w' + (saved.has(norm(x.t)) ? " saved" : "") + '" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</p>").join("") : '<p class="hint">Captions will appear here once the video is processed…</p>';
+  ai = -1; aj = -1; sync();
+}
+function sync() {
+  const t = player.currentTime; let i = -1, j = -1;
+  for (let k = segs.length - 1; k >= 0; k--) if (segs[k].s <= t) { i = k; break; }
+  if (i >= 0 && t > segs[i].e + 0.7) i = -1;
+  if (i >= 0) { const w = segs[i].w; for (let k = w.length - 1; k >= 0; k--) if (w[k].s <= t) { j = k; break; } }
+  const q = (s) => $("transcript").querySelector(s);
+  if (i !== ai) {
+    q(".seg.act")?.classList.remove("act");
+    const el = i >= 0 ? q('.seg[data-i="' + i + '"]') : null;
+    if (el) { el.classList.add("act"); const p = $("transcript"); p.scrollTo({ top: el.offsetTop - p.clientHeight / 2 + el.clientHeight / 2 }); }
+  }
+  if (i !== ai || j !== aj) {
+    q(".w.now")?.classList.remove("now");
+    if (i >= 0 && j >= 0) q('.w[data-i="' + i + '"][data-j="' + j + '"]')?.classList.add("now");
+  }
+  ai = i; aj = j;
+}
+function tick() { sync(); if (!player.paused && !player.ended) raf = requestAnimationFrame(tick); }
+player.addEventListener("play", () => { cancelAnimationFrame(raf); tick(); });
+["pause", "seeked", "ended", "timeupdate"].forEach((n) => player.addEventListener(n, sync));
+
+/* ---------- tap a word ---------- */
+$("transcript").onclick = (e) => {
+  const el = e.target.closest(".w"); if (!el) return;
+  player.pause();
+  const g = segs[+el.dataset.i], k = norm(g.w[+el.dataset.j].t); if (!k) return;
+  const f = words.find((x) => x.word === k && x.sentence === g.text);
+  act = { word: k, sentence: g.text };
+  $("sw").textContent = k; $("sc").textContent = "“" + g.text + "”"; $("sm").value = f ? f.meaning : "";
+  $("sheet").classList.add("open"); $("sm").focus();
+};
+const closeSheet = () => { $("sheet").classList.remove("open"); act = null; };
+$("sx").onclick = closeSheet;
+$("sv").onclick = () => {
+  const m = $("sm").value.trim(); if (!act || !m) return;
+  const f = words.find((x) => x.word === act.word && x.sentence === act.sentence);
+  if (f) f.meaning = m; else words.unshift({ word: act.word, sentence: act.sentence, meaning: m });
+  save(); closeSheet(); drawT();
+};
+$("sd").onclick = () => { if (!act) return; words = words.filter((x) => !(x.word === act.word && x.sentence === act.sentence)); save(); closeSheet(); drawT(); };
 </script>
 </body>
 </html>
