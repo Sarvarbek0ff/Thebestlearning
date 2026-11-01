@@ -1,7 +1,7 @@
 import html from "./index.html";
 
 // Same project ID you pasted in index.html (Firebase > Project settings)
-const PROJECT_ID = "PASTE_PROJECT_ID";
+const PROJECT_ID = "thebestlearning";
 
 const b64u = (s) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
