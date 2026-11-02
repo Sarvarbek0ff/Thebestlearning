@@ -19,7 +19,7 @@ input{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);bor
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(20,33,61,.06)}
 /* login */
-#gate{position:fixed;inset:0;overflow:auto;background:var(--grad);display:flex;align-items:center;justify-content:center;padding:20px calc(20px + env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) 20px}
+#gate{position:fixed;inset:0;overflow:auto;background:var(--grad);display:flex;align-items:center;justify-content:center;padding:20px}
 #gate .card{width:100%;max-width:400px;padding:24px}
 #gate h1{margin:0;font-size:1.5rem}
 #gate p.sub{margin:4px 0 16px;color:var(--muted);font-size:.95rem}
@@ -29,30 +29,39 @@ input{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);bor
 .f{display:grid;gap:10px;margin-bottom:12px}
 .or{text-align:center;color:var(--muted);font-size:.85rem;margin:12px 0}
 #err{color:#d6336c;font-size:.9rem;min-height:1.3em;margin:0 0 8px}
-/* app */
+/* app shell */
 #track{display:flex;width:200%;height:calc(100dvh - 64px - env(safe-area-inset-bottom,0px));transition:transform .3s ease}
 .view{width:50%;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 24px}
 .in{max-width:620px;margin:0 auto}
-#nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--card);border-top:1px solid var(--line)}
+#nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--card);border-top:1px solid var(--line);z-index:3}
 #nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;color:var(--muted)}
 #nav button.on{color:var(--a);font-weight:600}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.hero{background:var(--grad);color:#fff;border-radius:20px;padding:20px;margin-bottom:14px}
-.hero h2{margin:0 0 4px;font-size:1.35rem}
-.hero p{margin:0;opacity:.9;font-size:.95rem}
-.up{display:flex;align-items:center;gap:12px;border:2px dashed var(--a);border-radius:16px;padding:16px;margin-bottom:10px;cursor:pointer;background:var(--card)}
+/* home */
+.up{display:flex;align-items:center;gap:12px;border:2px dashed var(--a);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;background:var(--card)}
 .up b{display:block}.up span{color:var(--muted);font-size:.85rem}
-.up .ic{width:44px;height:44px;border-radius:12px;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:1.4rem}
-#status{font-size:.9rem;color:var(--muted);margin:0 0 10px}
+.up .ic{width:44px;height:44px;border-radius:12px;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:1.4rem;flex:none}
+.link{display:flex;gap:8px;margin-bottom:10px}.link .btn{width:auto;padding:0 20px}
+#status{font-size:.9rem;color:var(--muted);margin:0 0 10px;min-height:1.4em}
 #status.bad{color:#d6336c}
-video{width:100%;max-height:42vh;background:#000;border-radius:14px;display:block}
-#transcript{position:relative;margin-top:12px;height:34vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
-.seg{margin:0 0 10px;font-size:1.05rem;line-height:1.9;opacity:.45;transition:opacity .2s}
-.seg.act{opacity:1;font-size:1.2rem}
+#stage{margin-top:4px}
+#vwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
+#player,#ytbox,#ytbox iframe{width:100%;height:100%;display:block;border:0}
+#fsb{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:1.2rem;z-index:2}
+#transcript{position:relative;margin-top:12px;height:38vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
+.seg{margin:0 0 12px;opacity:.5;transition:opacity .2s}
+.seg.act{opacity:1}
+.en{display:block;font-size:1.05rem;line-height:1.9}
+.seg.act .en{font-size:1.2rem}
+.uz{display:block;color:var(--muted);font-size:.92rem;line-height:1.4;padding:0 4px}
 .w{display:inline-block;padding:0 4px;margin:0 1px;border-radius:6px;cursor:pointer;border:2px solid transparent}
 .w.saved{text-decoration:underline dotted var(--a);text-underline-offset:4px}
 .w.now{background:var(--mark);border-color:var(--a);color:var(--ink)}
 .hint{color:var(--muted);margin:0}
+/* fullscreen: video on top, captions under it */
+#stage.fs{position:fixed;inset:0;z-index:20;margin:0;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#stage.fs #vwrap{flex:0 0 55%;aspect-ratio:auto;border-radius:0}
+#stage.fs #transcript{flex:1;height:auto;margin:0;border-radius:0;border-width:1px 0 0}
 /* profile */
 .ban{height:110px;border-radius:20px;background:var(--grad)}
 .me{margin:-46px 0 14px;text-align:center}
@@ -66,11 +75,23 @@ h3{margin:18px 2px 8px;font-size:1.05rem}
 #list li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
 #list .t{flex:1}#list small{display:block;color:var(--muted)}
 #list .x{color:var(--muted);font-size:1.2rem;padding:0 6px}
-/* sheet */
-#sheet{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .22s;z-index:5}
+/* word sheet */
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .22s;z-index:30}
 #sheet.open{transform:none}
 #sw{font-size:1.4rem;font-weight:700}#sc{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
 .row{display:flex;gap:8px;margin-top:10px}.row .btn{padding:11px}
+/* laptop, desktop and tablet landscape */
+@media (min-width:900px){
+  #track{display:block;width:auto;height:100dvh;margin-left:88px;transform:none!important;transition:none}
+  .view{display:none;width:auto;height:100dvh;padding:24px 28px}
+  .view.cur{display:block}
+  .in{max-width:1150px}
+  #nav{top:0;bottom:auto;right:auto;width:88px;height:100dvh;flex-direction:column;justify-content:flex-start;gap:6px;padding:20px 0 0;border-top:0;border-right:1px solid var(--line)}
+  #nav button{flex:none;height:72px}
+  #stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+  #transcript{height:calc(100dvh - 230px);margin-top:0}
+  #stage.fs{display:flex}
+}
 </style>
 </head>
 <body>
@@ -94,12 +115,16 @@ h3{margin:18px 2px 8px;font-size:1.05rem}
 
 <div id="app" hidden>
   <div id="track">
-    <main class="view" id="home"><div class="in">
-      <div class="hero"><h2 id="hi">Hi 👋</h2><p>Upload an English video. Captions appear automatically and follow every word.</p></div>
-      <label class="up"><div class="ic">⬆</div><div><b>Upload a video</b><span>Pick a short English video from your phone</span></div><input id="file" type="file" accept="video/*" hidden></label>
+    <main class="view cur" id="home"><div class="in">
+      <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
+      <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your device</span></div><input id="file" type="file" accept="video/*" hidden></label>
       <p id="status"></p>
-      <div id="vbox" hidden>
-        <video id="player" controls playsinline></video>
+      <div id="stage" hidden>
+        <div id="vwrap">
+          <video id="player" controls playsinline controlslist="nofullscreen"></video>
+          <div id="ytbox" hidden></div>
+          <button id="fsb" aria-label="Fullscreen with captions">⛶</button>
+        </div>
         <div class="card" id="transcript"></div>
       </div>
     </div></main>
@@ -120,7 +145,7 @@ h3{margin:18px 2px 8px;font-size:1.05rem}
 
 <div id="sheet" role="dialog" aria-label="Word meaning">
   <div id="sw"></div><div id="sc"></div>
-  <input id="sm" type="text" placeholder="Meaning in this sentence" autocomplete="off">
+  <input id="sm" type="text" placeholder="Meaning in Uzbek" autocomplete="off">
   <div class="row"><button class="btn" id="sv">Save</button><button class="btn alt" id="sd">Delete</button><button class="btn alt" id="sx">Close</button></div>
 </div>
 
@@ -139,8 +164,8 @@ const auth = getAuth(initializeApp(firebaseConfig));
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
-let mode = "login", KEY = "tw", words = [], segs = [], act = null, ai = -1, aj = -1, raf = 0;
-const player = $("player");
+let mode = "login", KEY = "tw", words = [], segs = [], act = null, ai = -1, aj = -1, kind = "file", yt = null;
+const player = $("player"), cache = {};
 
 /* ---------- login ---------- */
 function setMode(m) {
@@ -163,31 +188,37 @@ $("go").onclick = async () => {
 };
 $("gg").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => { $("err").textContent = msg(e.code); });
 $("out").onclick = () => signOut(auth);
-
 onAuthStateChanged(auth, (u) => {
   $("gate").hidden = !!u; $("app").hidden = !u;
   if (u) { KEY = "tw_" + u.uid; load(); paint(u); setView(0); drawList(); }
 });
 function paint(u) {
   const name = u.displayName || u.email.split("@")[0];
-  $("hi").textContent = "Hi, " + name + " 👋";
   $("pn").textContent = name; $("pe").textContent = u.email;
   $("av").innerHTML = u.photoURL ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.photoURL) + '">' : esc(name[0].toUpperCase());
 }
 
-/* ---------- navigation + swipe ---------- */
+/* ---------- navigation: tabs, swipe (touch), keyboard (computer) ---------- */
 function setView(n) {
-  $("track").style.transform = "translateX(" + (n ? -50 : 0) + "%)";
+  $("track").style.transform = n ? "translateX(-50%)" : "none";
+  $("home").classList.toggle("cur", !n); $("profile").classList.toggle("cur", !!n);
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", +b.dataset.v === n));
 }
 document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => setView(+b.dataset.v)));
 let x0 = 0, y0 = 0, skip = false;
-addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; skip = !!e.target.closest("video,#sheet,input"); }, { passive: true });
+addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; skip = !!e.target.closest("video,#ytbox,#sheet,input") || $("stage").classList.contains("fs"); }, { passive: true });
 addEventListener("touchend", (e) => {
   const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-  if (skip || $("app").hidden || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  if (skip || $("app").hidden || innerWidth >= 900 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
   setView(dx < 0 ? 1 : 0); // swipe left = profile, swipe right = home
 }, { passive: true });
+addEventListener("keydown", (e) => {
+  if (e.target.matches("input") || kind !== "file" || !player.src) return;
+  if (e.code === "Space") { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+  if (e.code === "ArrowLeft") player.currentTime -= 5;
+  if (e.code === "ArrowRight") player.currentTime += 5;
+  if (e.code === "Escape") exitFs();
+});
 
 /* ---------- saved words ---------- */
 function load() { try { words = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { words = []; } }
@@ -200,8 +231,47 @@ function drawList() {
 }
 $("list").onclick = (e) => { const b = e.target.closest(".x"); if (!b) return; words.splice(+b.dataset.i, 1); save(); drawT(); };
 
-/* ---------- captions ---------- */
+/* ---------- server calls ---------- */
 const status = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "bad" : ""; };
+async function post(path, body) {
+  const t = await auth.currentUser.getIdToken();
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error((await r.text()).slice(0, 120) || r.status);
+  return r.json();
+}
+
+/* ---------- player (file or YouTube) ---------- */
+const time = () => (kind === "yt" ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : player.currentTime);
+const pauseP = () => { if (kind === "yt") { yt && yt.pauseVideo && yt.pauseVideo(); } else player.pause(); };
+function showStage() { $("stage").hidden = false; segs = []; drawT(); }
+const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null; };
+const ytApi = () => new Promise((ok) => { if (window.YT && YT.Player) return ok(); const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s); window.onYouTubeIframeAPIReady = ok; });
+async function loadYT(id) {
+  await ytApi(); kind = "yt"; player.pause(); player.hidden = true; $("ytbox").hidden = false;
+  if (yt && yt.destroy) yt.destroy();
+  $("ytbox").innerHTML = '<div id="ytp"></div>';
+  yt = new YT.Player("ytp", { videoId: id, playerVars: { playsinline: 1, fs: 0, rel: 0 } });
+}
+$("goyt").onclick = async () => {
+  const id = ytId($("url").value);
+  if (!id) return status("That does not look like a YouTube link.", true);
+  showStage(); await loadYT(id); status("Getting captions…");
+  try { add((await post("/api/yt", { id })).segments, 0); status("Captions ready ✓"); countVideo(); }
+  catch (e) { status("No readable captions for this video. Try another video, or upload a file.", true); }
+};
+function countVideo() { try { localStorage.setItem(KEY + "_v", (+localStorage.getItem(KEY + "_v") || 0) + 1); } catch (x) {} drawList(); }
+
+/* fullscreen: video on top, captions under it */
+function exitFs() { $("stage").classList.remove("fs"); $("fsb").textContent = "⛶"; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+$("fsb").onclick = async () => {
+  const st = $("stage");
+  if (st.classList.contains("fs")) return exitFs();
+  st.classList.add("fs"); $("fsb").textContent = "✕";
+  try { await st.requestFullscreen(); } catch (e) {} // if unsupported, the page-sized layout still works
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) exitFs(); });
+
+/* ---------- automatic captions from an uploaded file ---------- */
 async function toPCM(f) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
   const buf = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
@@ -217,28 +287,11 @@ function wav(f) {
   return new Uint8Array(b);
 }
 function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
-async function api(part) {
-  const t = await auth.currentUser.getIdToken();
-  const r = await fetch("/api/transcribe", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify({ audio: b64(wav(part)) }) });
-  if (!r.ok) throw new Error((await r.text()).slice(0, 120) || r.status);
-  return r.json();
-}
-function add(list, off) {
-  for (const g of list || []) {
-    const text = (g.text || "").trim(); if (!text) continue;
-    const s = g.start + off, e = g.end + off;
-    let w = (g.words || []).map((x) => ({ t: (x.word || "").trim(), s: x.start + off, e: x.end + off })).filter((x) => x.t);
-    if (!w.length) { // no word times: spread evenly by word length
-      const p = text.split(/\s+/), tot = p.join("").length || 1; let c = s;
-      w = p.map((t) => { const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d }; c += d; return o; });
-    }
-    segs.push({ s, e, text, w });
-  }
-  drawT();
-}
 $("file").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  player.src = URL.createObjectURL(f); $("vbox").hidden = false; segs = []; drawT();
+  if (yt && yt.destroy) { yt.destroy(); yt = null; }
+  kind = "file"; $("ytbox").hidden = true; $("ytbox").innerHTML = ""; player.hidden = false;
+  player.src = URL.createObjectURL(f); showStage();
   try {
     status("Preparing audio…");
     const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
@@ -247,21 +300,40 @@ $("file").onchange = async (e) => {
       const part = pcm.subarray(i * CH, (i + 1) * CH);
       let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
       if (peak < 0.01) continue; // silence
-      add((await api(part)).segments, i * 30);
+      add((await post("/api/transcribe", { audio: b64(wav(part)) })).segments, i * 30);
     }
-    status("Captions ready ✓");
-    try { localStorage.setItem(KEY + "_v", (+localStorage.getItem(KEY + "_v") || 0) + 1); } catch (x) {} drawList();
+    status("Captions ready ✓"); countVideo();
   } catch (err) { status("Could not create captions: " + err.message, true); }
 };
 
-/* ---------- transcript + word highlight ---------- */
+/* ---------- captions: add, translate lines, draw, follow the video ---------- */
+function add(list, off) {
+  const fresh = [];
+  for (const g of list || []) {
+    const text = (g.text || "").trim(); if (!text) continue;
+    const s = g.start + off, e = g.end + off;
+    let w = (g.words || []).map((x) => ({ t: (x.word || "").trim(), s: x.start + off, e: x.end + off })).filter((x) => x.t);
+    if (!w.length) { // no word times: spread evenly by word length
+      const p = text.split(/\s+/), tot = p.join("").length || 1; let c = s;
+      w = p.map((t) => { const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d }; c += d; return o; });
+    }
+    const seg = { s, e, text, w, uz: "" }; segs.push(seg); fresh.push(seg);
+  }
+  drawT(); trLines(fresh);
+}
+async function trLines(list) {
+  for (let i = 0; i < list.length; i += 25) {
+    const part = list.slice(i, i + 25);
+    try { const r = await post("/api/translate-lines", { lines: part.map((g) => g.text) }); part.forEach((g, k) => (g.uz = r.lines[k] || "")); drawT(); } catch (e) {}
+  }
+}
 function drawT() {
   const saved = new Set(words.map((x) => x.word));
-  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '">' + g.w.map((x, j) => '<span class="w' + (saved.has(norm(x.t)) ? " saved" : "") + '" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</p>").join("") : '<p class="hint">Captions will appear here once the video is processed…</p>';
+  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '"><span class="en">' + g.w.map((x, j) => '<span class="w' + (saved.has(norm(x.t)) ? " saved" : "") + '" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>" + (g.uz ? '<span class="uz">' + esc(g.uz) + "</span>" : "") + "</p>").join("") : '<p class="hint">Captions will appear here…</p>';
   ai = -1; aj = -1; sync();
 }
 function sync() {
-  const t = player.currentTime; let i = -1, j = -1;
+  const t = time(); let i = -1, j = -1;
   for (let k = segs.length - 1; k >= 0; k--) if (segs[k].s <= t) { i = k; break; }
   if (i >= 0 && t > segs[i].e + 0.7) i = -1;
   if (i >= 0) { const w = segs[i].w; for (let k = w.length - 1; k >= 0; k--) if (w[k].s <= t) { j = k; break; } }
@@ -277,19 +349,24 @@ function sync() {
   }
   ai = i; aj = j;
 }
-function tick() { sync(); if (!player.paused && !player.ended) raf = requestAnimationFrame(tick); }
-player.addEventListener("play", () => { cancelAnimationFrame(raf); tick(); });
-["pause", "seeked", "ended", "timeupdate"].forEach((n) => player.addEventListener(n, sync));
+setInterval(() => { if (!$("app").hidden && segs.length) sync(); }, 80); // follows play, pause and seeking for both file and YouTube
 
-/* ---------- tap a word ---------- */
-$("transcript").onclick = (e) => {
+/* ---------- tap a word: automatic Uzbek meaning ---------- */
+$("transcript").onclick = async (e) => {
   const el = e.target.closest(".w"); if (!el) return;
-  player.pause();
+  pauseP();
   const g = segs[+el.dataset.i], k = norm(g.w[+el.dataset.j].t); if (!k) return;
   const f = words.find((x) => x.word === k && x.sentence === g.text);
   act = { word: k, sentence: g.text };
   $("sw").textContent = k; $("sc").textContent = "“" + g.text + "”"; $("sm").value = f ? f.meaning : "";
-  $("sheet").classList.add("open"); $("sm").focus();
+  ($("stage").classList.contains("fs") ? $("stage") : document.body).appendChild($("sheet")); // keeps it visible in fullscreen
+  $("sheet").classList.add("open");
+  if (f) return;
+  const ck = k + "|" + g.text; $("sm").placeholder = "Translating…";
+  try {
+    cache[ck] = cache[ck] || (await post("/api/translate", { word: k, sentence: g.text })).meaning;
+    if (act && act.word === k && act.sentence === g.text && !$("sm").value) $("sm").value = cache[ck];
+  } catch (err) { $("sm").placeholder = "Type the meaning"; }
 };
 const closeSheet = () => { $("sheet").classList.remove("open"); act = null; };
 $("sx").onclick = closeSheet;
