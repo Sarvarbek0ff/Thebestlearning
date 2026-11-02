@@ -1,7 +1,7 @@
 import html from "./index.html";
 
 // Same project ID you pasted in index.html (Firebase > Project settings)
-const PROJECT_ID = "thebestlearning";
+const PROJECT_ID = "PASTE_PROJECT_ID";
 
 const b64u = (s) =>
   Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
@@ -23,16 +23,91 @@ async function verify(token) {
   }
 }
 
+// Asks Claude (key is stored as a Cloudflare secret, never in the page)
+async function claude(env, system, user, max = 1000) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: max, system, messages: [{ role: "user", content: user }] }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || "AI error " + r.status);
+  return j.content[0].text.trim();
+}
+
+// Reads the existing English captions of a YouTube video (works only if the video has them)
+async function claude(env, system, user, max = 1000) {
+  const MODEL = "gemini-3.5-flash"; // use the model name shown in AI Studio
+  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ parts: [{ text: user }] }],
+      generationConfig: { maxOutputTokens: Math.max(max, 2000) },
+    }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw new Error((j.error && j.error.message) || "AI error " + r.status);
+  return j.candidates[0].content.parts[0].text.trim();
+}
+    if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  if (!out.length) throw new Error("empty captions");
+  return out;
+}
+
+const json = (o, status = 200) => Response.json(o, { status });
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === "/api/transcribe" && req.method === "POST") {
-      const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-      if (!(await verify(token))) return new Response("Please sign in again", { status: 401 });
-      const { audio } = await req.json();
-      const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, language: "en" });
-      return Response.json({ segments: r.segments || [] });
+    if (!url.pathname.startsWith("/api/")) {
+      return new Response(html, { headers: { "content-type": "text/html;charset=utf-8" } });
     }
-    return new Response(html, { headers: { "content-type": "text/html;charset=utf-8" } });
+    if (req.method !== "POST") return new Response("Not found", { status: 404 });
+    const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+    if (!(await verify(token))) return new Response("Please sign in again", { status: 401 });
+    try {
+      const body = await req.json();
+
+      if (url.pathname === "/api/transcribe") {
+        const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio: body.audio, language: "en" });
+        return json({ segments: r.segments || [] });
+      }
+
+      if (url.pathname === "/api/yt") {
+        if (!/^[A-Za-z0-9_-]{11}$/.test(body.id || "")) return new Response("Bad video id", { status: 400 });
+        try { return json({ segments: await ytCaptions(body.id) }); }
+        catch (e) { return new Response("No captions", { status: 422 }); }
+      }
+
+      if (url.pathname === "/api/translate") {
+        const word = String(body.word || "").slice(0, 60), sentence = String(body.sentence || "").slice(0, 400);
+        const meaning = await claude(
+          env,
+          "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.",
+          "Word: " + word + "\nSentence: " + sentence,
+          100
+        );
+        return json({ meaning });
+      }
+
+      if (url.pathname === "/api/translate-lines") {
+        const lines = (body.lines || []).slice(0, 40).map((l) => String(l).slice(0, 300));
+        const out = await claude(
+          env,
+          "Translate each English subtitle line into natural Uzbek (Latin script, use o‘ and g‘). Reply with ONLY a JSON array of strings, same length and order as the input. No markdown.",
+          JSON.stringify(lines),
+          3000
+        );
+        const arr = JSON.parse(out.replace(/^```(?:json)?|```$/g, "").trim());
+        return json({ lines: Array.isArray(arr) ? arr : [] });
+      }
+    } catch (e) {
+      return new Response(String(e.message || e).slice(0, 200), { status: 500 });
+    }
+    return new Response("Not found", { status: 404 });
   },
 };
