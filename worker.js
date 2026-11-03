@@ -23,21 +23,9 @@ async function verify(token) {
   }
 }
 
-// Asks Claude (key is stored as a Cloudflare secret, never in the page)
+// Asks Google Gemini (key is stored as a Cloudflare secret named GEMINI_API_KEY, never in the page)
 async function claude(env, system, user, max = 1000) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: "claude-haiku-5-5", max_tokens: max, system, messages: [{ role: "user", content: user }] }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || "AI error " + r.status);
-  return j.content[0].text.trim();
-}
-
-// Reads the existing English captions of a YouTube video (works only if the video has them)
-async function claude(env, system, user, max = 1000) {
-  const MODEL = "gemini-3.5-flash"; // use the model name shown in AI Studio
+  const MODEL = "gemini-3.5-flash"; // if this stops working, use the model name shown in Google AI Studio
   const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
@@ -51,6 +39,27 @@ async function claude(env, system, user, max = 1000) {
   if (!r.ok) throw new Error((j.error && j.error.message) || "AI error " + r.status);
   return j.candidates[0].content.parts[0].text.trim();
 }
+
+// Reads the existing English captions of a YouTube video (works only if the video has them)
+async function ytCaptions(id) {
+  const page = await (
+    await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36" } })
+  ).text();
+  const m = page.match(/"captionTracks":(\[.*?\]),"(?:audioTracks|translationLanguages|defaultAudioTrackIndex)"/);
+  if (!m) throw new Error("no captions");
+  const tracks = JSON.parse(m[1]);
+  const t = tracks.find((x) => x.languageCode.startsWith("en") && x.kind !== "asr") || tracks.find((x) => x.languageCode.startsWith("en"));
+  if (!t) throw new Error("no english captions");
+  const j = await (await fetch(t.baseUrl + "&fmt=json3")).json();
+  const out = [];
+  let cur = null;
+  for (const ev of j.events || []) {
+    if (!ev.segs) continue;
+    const text = ev.segs.map((s) => s.utf8).join("").replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    const start = ev.tStartMs / 1000, end = (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000;
+    if (!cur) cur = { start, end, text };
+    else { cur.text += " " + text; cur.end = end; }
     if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
   }
   if (cur) out.push(cur);
