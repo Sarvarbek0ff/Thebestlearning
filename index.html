@@ -78,6 +78,7 @@ h3{margin:18px 2px 8px;font-size:1.05rem}
 /* word sheet */
 #sheet{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .22s;z-index:30}
 #sheet.open{transform:none}
+#se{color:#d6336c;font-size:.85rem;margin:-4px 0 8px}
 #sw{font-size:1.4rem;font-weight:700}#sc{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
 .row{display:flex;gap:8px;margin-top:10px}.row .btn{padding:11px}
 /* laptop, desktop and tablet landscape */
@@ -144,7 +145,7 @@ h3{margin:18px 2px 8px;font-size:1.05rem}
 </div>
 
 <div id="sheet" role="dialog" aria-label="Word meaning">
-  <div id="sw"></div><div id="sc"></div>
+  <div id="sw"></div><div id="sc"></div><div id="se"></div>
   <input id="sm" type="text" placeholder="Meaning in Uzbek" autocomplete="off">
   <div class="row"><button class="btn" id="sv">Save</button><button class="btn alt" id="sd">Delete</button><button class="btn alt" id="sx">Close</button></div>
 </div>
@@ -257,7 +258,7 @@ $("goyt").onclick = async () => {
   if (!id) return status("That does not look like a YouTube link.", true);
   showStage(); await loadYT(id); status("Getting captions…");
   try { add((await post("/api/yt", { id })).segments, 0); status("Captions ready ✓"); countVideo(); }
-  catch (e) { status("No readable captions for this video. Try another video, or upload a file.", true); }
+  catch (e) { status("No readable captions for this video (" + e.message + "). Try another video, or upload a file.", true); }
 };
 function countVideo() { try { localStorage.setItem(KEY + "_v", (+localStorage.getItem(KEY + "_v") || 0) + 1); } catch (x) {} drawList(); }
 
@@ -357,7 +358,7 @@ $("transcript").onclick = async (e) => {
   pauseP();
   const g = segs[+el.dataset.i], k = norm(g.w[+el.dataset.j].t); if (!k) return;
   const f = words.find((x) => x.word === k && x.sentence === g.text);
-  act = { word: k, sentence: g.text };
+  act = { word: k, sentence: g.text }; $("se").textContent = "";
   $("sw").textContent = k; $("sc").textContent = "“" + g.text + "”"; $("sm").value = f ? f.meaning : "";
   ($("stage").classList.contains("fs") ? $("stage") : document.body).appendChild($("sheet")); // keeps it visible in fullscreen
   $("sheet").classList.add("open");
@@ -366,7 +367,7 @@ $("transcript").onclick = async (e) => {
   try {
     cache[ck] = cache[ck] || (await post("/api/translate", { word: k, sentence: g.text })).meaning;
     if (act && act.word === k && act.sentence === g.text && !$("sm").value) $("sm").value = cache[ck];
-  } catch (err) { $("sm").placeholder = "Type the meaning"; }
+  } catch (err) { $("sm").placeholder = "Type the meaning"; $("se").textContent = "Translation failed: " + err.message; }
 };
 const closeSheet = () => { $("sheet").classList.remove("open"); act = null; };
 $("sx").onclick = closeSheet;
