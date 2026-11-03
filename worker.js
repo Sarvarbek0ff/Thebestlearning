@@ -25,31 +25,50 @@ async function verify(token) {
 
 // Asks Google Gemini (key is stored as a Cloudflare secret named GEMINI_API_KEY, never in the page)
 async function claude(env, system, user, max = 1000) {
-  const MODEL = "gemini-3.5-flash"; // if this stops working, use the model name shown in Google AI Studio
-  const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ parts: [{ text: user }] }],
-      generationConfig: { maxOutputTokens: Math.max(max, 2000) },
-    }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error((j.error && j.error.message) || "AI error " + r.status);
-  return j.candidates[0].content.parts[0].text.trim();
+  let err = "AI error";
+  for (const model of ["gemini-flash-latest", "gemini-2.5-flash"]) {
+    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ parts: [{ text: user }] }],
+        generationConfig: { maxOutputTokens: Math.max(max, 2000) },
+      }),
+    });
+    const j = await r.json();
+    if (r.ok) return j.candidates[0].content.parts[0].text.trim();
+    err = (j.error && j.error.message) || "AI error " + r.status;
+    if (r.status !== 404) break; // 404 = model name not found, try the next one
+  }
+  throw new Error(err);
 }
 
 // Reads the existing English captions of a YouTube video (works only if the video has them)
+async function ytTracks(id) {
+  let reason = "blocked or no captions";
+  try {
+    const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: { "content-type": "application/json", "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", "X-YouTube-Client-Name": "3", "X-YouTube-Client-Version": "20.10.38" },
+      body: JSON.stringify({ context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en", gl: "US" } }, videoId: id }),
+    });
+    const j = await r.json();
+    const t = j && j.captions && j.captions.playerCaptionsTracklistRenderer && j.captions.playerCaptionsTracklistRenderer.captionTracks;
+    if (t && t.length) return t;
+    reason = (j && j.playabilityStatus && (j.playabilityStatus.reason || j.playabilityStatus.status)) || "video has no captions";
+  } catch (e) {}
+  try {
+    const page = await (await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36" } })).text();
+    const m = page.match(/"captionTracks":(\[.*?\]),"(?:audioTracks|translationLanguages|defaultAudioTrackIndex)"/);
+    if (m) return JSON.parse(m[1]);
+  } catch (e) {}
+  throw new Error(reason);
+}
 async function ytCaptions(id) {
-  const page = await (
-    await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36" } })
-  ).text();
-  const m = page.match(/"captionTracks":(\[.*?\]),"(?:audioTracks|translationLanguages|defaultAudioTrackIndex)"/);
-  if (!m) throw new Error("no captions");
-  const tracks = JSON.parse(m[1]);
-  const t = tracks.find((x) => x.languageCode.startsWith("en") && x.kind !== "asr") || tracks.find((x) => x.languageCode.startsWith("en"));
-  if (!t) throw new Error("no english captions");
+  const tracks = await ytTracks(id);
+  const t = tracks.find((x) => (x.languageCode || "").startsWith("en") && x.kind !== "asr") || tracks.find((x) => (x.languageCode || "").startsWith("en"));
+  if (!t) throw new Error("no English captions");
   const j = await (await fetch(t.baseUrl + "&fmt=json3")).json();
   const out = [];
   let cur = null;
@@ -89,7 +108,7 @@ export default {
       if (url.pathname === "/api/yt") {
         if (!/^[A-Za-z0-9_-]{11}$/.test(body.id || "")) return new Response("Bad video id", { status: 400 });
         try { return json({ segments: await ytCaptions(body.id) }); }
-        catch (e) { return new Response("No captions", { status: 422 }); }
+        catch (e) { return new Response("No captions: " + String(e.message).slice(0, 80), { status: 422 }); }
       }
 
       if (url.pathname === "/api/translate") {
