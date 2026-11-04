@@ -3,7 +3,7 @@ import html from "./index.html";
 /* =====================================================================
    TheBestLearning – Cloudflare Worker
    - Accounts: email + password (PBKDF2) and sessions stored in D1
-   - Data: users, sessions, videos, words (with SRS fields) in D1
+   - Data: users, sessions, videos, words (with SRS, deck, card_type fields) in D1
    - AI: Whisper (Workers AI) for transcription, Gemini for Uzbek meaning
    ===================================================================== */
 
@@ -28,7 +28,7 @@ async function hashPw(pw, salt) {
   return hex(bits);
 }
 
-/* ---------- database: tables are created automatically on first request ---------- */
+/* ---------- database schema ---------- */
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,9 +68,12 @@ const SCHEMA = [
     reviewed INTEGER NOT NULL DEFAULT 0,
     due INTEGER NOT NULL,
     created INTEGER NOT NULL,
+    deck TEXT DEFAULT 'Asosiy',
+    card_type TEXT DEFAULT '1',
     UNIQUE(user_id, word, sentence))`,
   `CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id, created)`,
 ];
+
 let ready = null;
 function init(env) {
   if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
@@ -110,12 +113,13 @@ async function register(env, b) {
   }
   return { token: await newSession(env, id), user: { id, name, email } };
 }
+
 async function login(env, b) {
   const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
   if (!EMAIL.test(email) || !pw) throw new HttpError("Enter your email and password.");
   const u = await env.DB.prepare("SELECT id,name,email,salt,hash FROM users WHERE email = ?1").bind(email).first();
   const bad = new HttpError("Wrong email or password.", 401);
-  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; } // same timing for unknown emails
+  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; }
   if (!same(await hashPw(pw, u.salt), u.hash)) throw bad;
   await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
   return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
@@ -130,10 +134,11 @@ const outWord = (r) => ({
   id: r.id, word: r.word, meaning: r.meaning, sentence: r.sentence, kind: r.kind, yt_id: r.yt_id,
   cs: r.clip_start, ce: r.clip_end, has_frames: !!r.has_frames,
   reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created, state: stateOf(r),
+  deck: r.deck || "Asosiy", card_type: r.card_type || "1"
 });
-const WORD_COLS = "id,word,meaning,sentence,kind,yt_id,clip_start,clip_end,(frames IS NOT NULL) AS has_frames,reps,ease,ivl,reviewed,due,created";
 
-// grade: 0 = Again, 1 = Good, 2 = Easy  (same formula is used in the browser for the button labels)
+const WORD_COLS = "id,word,meaning,sentence,kind,yt_id,clip_start,clip_end,(frames IS NOT NULL) AS has_frames,reps,ease,ivl,reviewed,due,created,deck,card_type";
+
 function sched(w, g) {
   let { reps, ease, ivl } = w;
   const now = Date.now();
@@ -152,13 +157,17 @@ async function saveWord(env, uid, b) {
   const yt = kind === "yt" && /^[A-Za-z0-9_-]{11}$/.test(b.yt_id || "") ? b.yt_id : null;
   const num = (v, d) => (Number.isFinite(+v) ? Math.max(0, Math.min(+v, 86400)) : d);
   const cs = num(b.cs, 0), ce = Math.max(num(b.ce, cs + 4), cs + 3);
+  const deck = clean(b.deck, 60) || "Asosiy";
+  const card_type = clean(b.card_type, 10) || "1";
   const now = Date.now();
+
   const r = await env.DB.prepare(
-    `INSERT INTO words(user_id,word,meaning,sentence,kind,vkey,yt_id,clip_start,clip_end,due,created)
-     VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10)
-     ON CONFLICT(user_id,word,sentence) DO UPDATE SET meaning = excluded.meaning
+    `INSERT INTO words(user_id,word,meaning,sentence,kind,vkey,yt_id,clip_start,clip_end,due,created,deck,card_type)
+     VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10,?11,?12)
+     ON CONFLICT(user_id,word,sentence) DO UPDATE SET meaning = excluded.meaning, deck = excluded.deck, card_type = excluded.card_type
      RETURNING id`
-  ).bind(uid, word, meaning, sentence, kind, clean(b.vkey, 200) || null, yt, cs, ce, now).first();
+  ).bind(uid, word, meaning, sentence, kind, clean(b.vkey, 200) || null, yt, cs, ce, now, deck, card_type).first();
+
   return { id: r.id, stats: await stats(env, uid) };
 }
 
@@ -183,7 +192,6 @@ async function gemini(env, system, user, max = 1000) {
   throw new Error(err);
 }
 
-// Existing English captions of a YouTube video (works only when the video has captions)
 async function ytTracks(id) {
   let reason = "blocked or no captions";
   try {
@@ -204,6 +212,7 @@ async function ytTracks(id) {
   } catch (e) {}
   throw new Error(reason);
 }
+
 async function ytCaptions(id) {
   const tracks = await ytTracks(id);
   const t = tracks.find((x) => (x.languageCode || "").startsWith("en") && x.kind !== "asr") || tracks.find((x) => (x.languageCode || "").startsWith("en"));
