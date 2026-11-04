@@ -2,5 +2,12 @@
   "name": "thebestlearning",
   "main": "worker.js",
   "compatibility_date": "2025-06-01",
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "thebestlearning",
+      "database_id": "9e3e3c92-20e2-4217-8e48-8bafc0a03dff"
+    }
+  ]
 }
