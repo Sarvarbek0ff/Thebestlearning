@@ -6,273 +6,467 @@
 <meta name="theme-color" content="#3b6ef5">
 <title>TheBestLearning</title>
 <style>
-:root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#667394;--line:#e1e6f0;--a:#3b6ef5;--b:#7b4dff;--mark:#ffe27a;--grad:linear-gradient(135deg,var(--a),var(--b))}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1424;--card:#171f36;--ink:#e9eefb;--muted:#9aa7c7;--line:#27314f;--a:#4f7bff;--b:#8a63ff;--mark:#6b5a14;color-scheme:dark}}
+:root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#667394;--line:#e1e6f0;--a:#3b6ef5;--b:#7b4dff;--mark:#ffe27a;--ok:#16a34a;--bad:#d6336c;--grad:linear-gradient(135deg,var(--a),var(--b));--th:calc(56px + env(safe-area-inset-top,0px))}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1424;--card:#171f36;--ink:#e9eefb;--muted:#9aa7c7;--line:#27314f;--a:#4f7bff;--b:#8a63ff;--mark:#6b5a14;--ok:#4ade80;color-scheme:dark}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5;overflow:hidden}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-ui,sans-serif;line-height:1.5;padding-top:var(--th)}
+body.land{overflow:hidden}
 [hidden]{display:none!important}
 button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
 input{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}
-.btn{display:block;width:100%;padding:13px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;text-align:center}
+.btn{display:block;width:100%;padding:13px 18px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;text-align:center;transition:transform .12s,opacity .12s}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.6;cursor:default}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:9px 14px;width:auto;display:inline-block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 4px 18px rgba(20,33,61,.06)}
-/* login */
-#gate{position:fixed;inset:0;overflow:auto;background:var(--grad);display:flex;align-items:center;justify-content:center;padding:20px}
-#gate .card{width:100%;max-width:400px;padding:24px}
-#gate h1{margin:0;font-size:1.5rem}
-#gate p.sub{margin:4px 0 16px;color:var(--muted);font-size:.95rem}
+
+/* ---------- top bar ---------- */
+#top{position:fixed;top:0;left:0;right:0;height:var(--th);padding:env(safe-area-inset-top,0px) 16px 0;display:flex;align-items:center;justify-content:space-between;z-index:40;background:var(--card);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-size:1.05rem}
+.logo .lg{width:34px;height:34px;border-radius:10px;background:var(--grad);color:#fff;display:grid;place-items:center;font-weight:800}
+body.land #top{background:transparent;border-color:transparent;color:#fff}
+#topr{display:flex;align-items:center;gap:10px}
+#pill{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:.9rem}
+#pill.bump{animation:bump .45s}
+@keyframes bump{30%{transform:scale(1.25);background:var(--mark)}100%{transform:none}}
+#pill .plus{position:absolute;color:var(--ok);font-weight:700;opacity:0;pointer-events:none}
+#pill.bump .plus{animation:rise .7s}
+@keyframes rise{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-22px)}}
+#pill{position:relative}
+.lnk{padding:8px 14px;border-radius:10px;font-weight:600}
+body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
+
+/* ---------- landing ---------- */
+#landing{position:fixed;inset:0;z-index:10;background:#0b1226;overflow:hidden}
+#bgv,#demo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#demo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 30% 20%,#27408f,#0b1226 70%)}
+.fake{width:min(70vw,720px);aspect-ratio:16/9;border-radius:18px;background:linear-gradient(120deg,#3b6ef5,#7b4dff,#0ea5e9,#3b6ef5);background-size:300% 300%;animation:sh 10s linear infinite}
+@keyframes sh{0%{background-position:0 50%}100%{background-position:300% 50%}}
+#dl{font-size:clamp(1.1rem,3vw,1.8rem);color:#fff;min-height:2.4em;text-align:center}
+#dl span{padding:2px 6px;border-radius:8px}#dl span.on{background:var(--mark);color:#14213d}
+.shade{position:absolute;inset:0;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);background:linear-gradient(180deg,rgba(8,12,28,.62),rgba(8,12,28,.78))}
+.hero{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;color:#fff}
+.hero h1{margin:0 0 28px;max-width:16ch;font-size:clamp(2.1rem,7vw,4.2rem);line-height:1.08;font-weight:800;letter-spacing:-.02em;text-wrap:balance}
+.cta{width:100%;max-width:340px;display:grid;gap:12px}
+.orl{display:flex;align-items:center;gap:12px;color:rgba(255,255,255,.75);font-size:.9rem;text-transform:uppercase;letter-spacing:.12em}
+.orl::before,.orl::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.35)}
+.hero .btn.alt{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.45)}
+
+/* ---------- auth modal ---------- */
+.modal{position:fixed;inset:0;z-index:70;background:rgba(10,15,30,.62);backdrop-filter:blur(4px);display:grid;place-items:center;padding:16px;overflow:auto}
+.modal>.card{width:100%;max-width:400px;position:relative;padding:24px}
+.cx{position:absolute;top:10px;right:12px;font-size:1.5rem;color:var(--muted);width:36px;height:36px}
+.modal h2{margin:0 0 4px;font-size:1.4rem}.sub{margin:0 0 14px;color:var(--muted);font-size:.95rem}
 .tabs{display:flex;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:14px}
 .tabs button{flex:1;padding:9px;border-radius:9px;font-weight:600;color:var(--muted)}
 .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.f{display:grid;gap:10px;margin-bottom:12px}
-.or{text-align:center;color:var(--muted);font-size:.85rem;margin:12px 0}
-#err{color:#d6336c;font-size:.9rem;min-height:1.3em;margin:0 0 8px}
-/* app shell */
-#track{display:flex;width:200%;height:calc(100dvh - 64px - env(safe-area-inset-bottom,0px));transition:transform .3s ease}
-.view{width:50%;overflow-y:auto;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 24px}
+.f{display:grid;gap:10px;margin-bottom:10px}
+.pw{position:relative}.pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 10px;color:var(--muted);font-size:.85rem}
+.pw input{padding-right:64px}
+#err{color:var(--bad);font-size:.9rem;min-height:1.3em;margin:0 0 8px}
+
+/* ---------- app shell ---------- */
+#app main{padding:16px 16px calc(88px + env(safe-area-inset-bottom,0px))}
+.view{display:none}.view.cur{display:block}
 .in{max-width:620px;margin:0 auto}
-#nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--card);border-top:1px solid var(--line);z-index:3}
-#nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;color:var(--muted)}
+#nav{position:fixed;left:0;right:0;bottom:0;height:calc(64px + env(safe-area-inset-bottom,0px));padding-bottom:env(safe-area-inset-bottom,0px);display:flex;background:var(--card);border-top:1px solid var(--line);z-index:35}
+#nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.75rem;color:var(--muted);position:relative}
 #nav button.on{color:var(--a);font-weight:600}
 #nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-/* home */
+#nav .nb{position:absolute;top:6px;left:calc(50% + 8px);background:var(--a);color:#fff;border-radius:99px;font-size:.65rem;padding:0 6px;min-width:18px;text-align:center}
+
+/* ---------- videos ---------- */
 .up{display:flex;align-items:center;gap:12px;border:2px dashed var(--a);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;background:var(--card)}
 .up b{display:block}.up span{color:var(--muted);font-size:.85rem}
 .up .ic{width:44px;height:44px;border-radius:12px;background:var(--grad);color:#fff;display:grid;place-items:center;font-size:1.4rem;flex:none}
-.link{display:flex;gap:8px;margin-bottom:10px}.link .btn{width:auto;padding:0 20px}
-#status{font-size:.9rem;color:var(--muted);margin:0 0 10px;min-height:1.4em}
-#status.bad{color:#d6336c}
-#stage{margin-top:4px}
+.link{display:flex;gap:8px;margin-bottom:10px}.link .btn{width:auto;padding:0 22px}
+#status{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted);margin:0 0 8px;min-height:1.6em}
+#status.bad{color:var(--bad)}#status.good{color:var(--ok);font-weight:600}
+.tick{width:22px;height:22px;border-radius:50%;background:var(--ok);color:#fff;display:inline-grid;place-items:center;font-size:.8rem;animation:pop .35s}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
+#prog{height:5px;border-radius:9px;background:var(--line);margin-bottom:10px;overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:var(--grad);transition:width .3s}
+#stage{margin-top:6px;display:grid;gap:12px}
 #vwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
 #player,#ytbox,#ytbox iframe{width:100%;height:100%;display:block;border:0}
 #fsb{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:1.2rem;z-index:2}
-#transcript{position:relative;margin-top:12px;height:38vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
-.seg{margin:0 0 12px;opacity:.5;transition:opacity .2s}
-.seg.act{opacity:1}
-.en{display:block;font-size:1.05rem;line-height:1.9}
-.seg.act .en{font-size:1.2rem}
+#cap{min-height:96px;padding:12px 14px}
+#cap .hint,#transcript .hint{color:var(--muted);margin:0}
+.en{display:block;line-height:1.9;font-size:1.2rem}
 .uz{display:block;color:var(--muted);font-size:.92rem;line-height:1.4;padding:0 4px}
-.w{display:inline-block;padding:0 4px;margin:0 1px;border-radius:6px;cursor:pointer;border:2px solid transparent}
+.uz:empty{display:none}
+.w{display:inline-block;padding:0 4px;margin:0 1px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:background .12s}
+.w:hover{background:rgba(59,110,245,.14)}
 .w.saved{text-decoration:underline dotted var(--a);text-underline-offset:4px}
 .w.now{background:var(--mark);border-color:var(--a);color:var(--ink)}
-.hint{color:var(--muted);margin:0}
-/* fullscreen: video on top, captions under it */
-#stage.fs{position:fixed;inset:0;z-index:20;margin:0;background:var(--bg);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
-#stage.fs #vwrap{flex:0 0 55%;aspect-ratio:auto;border-radius:0}
-#stage.fs #transcript{flex:1;height:auto;margin:0;border-radius:0;border-width:1px 0 0}
-/* profile */
+#transcript{position:relative;height:36vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
+.seg{margin:0 0 12px;opacity:.5;transition:opacity .2s}
+.seg.act{opacity:1}
+#transcript .en{font-size:1.02rem}
+#stage.fs{position:fixed;inset:0;z-index:60;margin:0;background:var(--bg);display:flex;flex-direction:column;gap:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#stage.fs .left{display:contents}
+#stage.fs #vwrap{flex:0 0 42%;aspect-ratio:auto;border-radius:0}
+#stage.fs #cap{flex:0 0 auto;border-radius:0;border-width:1px 0}
+#stage.fs #transcript{flex:1;height:auto;border-radius:0;border-width:0}
+
+/* ---------- tooltip ---------- */
+#tip{position:fixed;z-index:80;width:260px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 34px rgba(0,0,0,.28);opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;transition:opacity .16s,transform .16s}
+#tip.open{opacity:1;transform:none;pointer-events:auto}
+#tip .tw{font-weight:700;font-size:1.1rem;margin-bottom:6px}
+#tip input{padding:9px 10px;font-size:.95rem}
+#tip .ta{display:flex;gap:8px;margin-top:8px}
+#tip .ta .btn{padding:9px}
+#tip .say{width:42px;flex:none;border-radius:12px;border:1px solid var(--line);font-size:1.1rem}
+#tip .te{color:var(--bad);font-size:.8rem;margin:6px 0 0}
+#tip .rm{width:42px;flex:none;border-radius:12px;border:1px solid var(--line);color:var(--bad)}
+#tip .arrow{position:absolute;left:var(--ax,50%);bottom:-7px;width:12px;height:12px;background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
+#tip.below .arrow{bottom:auto;top:-7px;transform:translateX(-50%) rotate(225deg)}
+.btn.done{background:var(--ok)}
+
+/* ---------- my words ---------- */
+.wide{max-width:1150px;margin:0 auto}
+.empty{text-align:center;padding:48px 16px}
+.empty .big{font-size:4rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
+.empty h2{margin:6px 0 8px}.empty p{color:var(--muted);margin:0 auto 20px;max-width:34ch}
+.empty .btn{display:inline-block;width:auto}
+.whead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.whead h2{margin:0;font-size:1.3rem}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:.88rem}
+.chip.on{background:var(--grad);color:#fff;border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.fc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(20,33,61,.06);transition:transform .15s}
+.fc:hover{transform:translateY(-3px)}
+.clip{position:relative;aspect-ratio:16/9;background:#0b1226;overflow:hidden;display:grid;place-items:center;color:#fff}
+.clip img,.clip iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.clip.yt{cursor:pointer}
+.clip .play{position:relative;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center}
+.clip.none{background:var(--grad);font-size:2rem}
+.fb{padding:12px 14px 14px}
+.fw{font-size:1.25rem;font-weight:700;display:flex;align-items:center;gap:6px}
+.say2{font-size:1rem;padding:2px 6px;border-radius:8px}
+.fm{color:var(--muted);margin:2px 0 8px}
+.fs2{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--muted)}
+.bd{padding:2px 10px;border-radius:99px;font-weight:600;font-size:.75rem;color:#fff}
+.bd.new{background:#0ea5e9}.bd.learning{background:#f59e0b}.bd.mastered{background:var(--ok)}
+.del{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;z-index:2}
+
+/* review */
+.rv .top{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:10px;padding-right:30px}
+.rv .rw{font-size:1.8rem;font-weight:800;margin:12px 0 4px;display:flex;align-items:center;gap:8px}
+.rv .rs{color:var(--muted);font-style:italic;margin:0 0 12px}
+.rv .rm{font-size:1.3rem;font-weight:600;margin:0 0 14px;color:var(--a)}
+.rv .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.rv .gr button{padding:10px 4px;border-radius:12px;border:1px solid var(--line);font-weight:600;line-height:1.2}
+.rv .gr small{display:block;font-weight:400;color:var(--muted)}
+.rv .gr .g0{color:var(--bad)}.rv .gr .g2{color:var(--ok)}
+.fin{text-align:center;padding:20px 0}.fin .big{font-size:3rem}
+
+/* ---------- profile ---------- */
 .ban{height:110px;border-radius:20px;background:var(--grad)}
 .me{margin:-46px 0 14px;text-align:center}
-.av{width:92px;height:92px;border-radius:50%;border:4px solid var(--bg);background:var(--a);color:#fff;font-size:2.2rem;font-weight:700;display:grid;place-items:center;margin:0 auto 8px;overflow:hidden}
-.av img{width:100%;height:100%;object-fit:cover}
+.av{width:92px;height:92px;border-radius:50%;border:4px solid var(--bg);background:var(--a);color:#fff;font-size:2.2rem;font-weight:700;display:grid;place-items:center;margin:0 auto 8px}
 .me h2{margin:0;font-size:1.3rem}.me p{margin:0;color:var(--muted);font-size:.9rem}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
-.stats .card{text-align:center;padding:14px}.stats b{display:block;font-size:1.6rem}.stats span{color:var(--muted);font-size:.85rem}
-h3{margin:18px 2px 8px;font-size:1.05rem}
-#list{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
-#list li{display:flex;gap:10px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
-#list .t{flex:1}#list small{display:block;color:var(--muted)}
-#list .x{color:var(--muted);font-size:1.2rem;padding:0 6px}
-/* word sheet */
-#sheet{position:fixed;left:0;right:0;bottom:0;max-width:620px;margin:0 auto;background:var(--card);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgba(0,0,0,.25);transform:translateY(110%);transition:transform .22s;z-index:30}
-#sheet.open{transform:none}
-#se{color:#d6336c;font-size:.85rem;margin:-4px 0 8px}
-#sw{font-size:1.4rem;font-weight:700}#sc{color:var(--muted);font-size:.9rem;margin:4px 0 10px}
-.row{display:flex;gap:8px;margin-top:10px}.row .btn{padding:11px}
-/* laptop, desktop and tablet landscape */
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+.stats .card{text-align:center;padding:20px 10px}.stats b{display:block;font-size:2.6rem;line-height:1.1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.stats span{color:var(--muted);font-size:.9rem}
+
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);background:#14213d;color:#fff;padding:10px 16px;border-radius:12px;font-size:.9rem;opacity:0;transition:.2s;z-index:90;pointer-events:none;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- laptop / desktop ---------- */
 @media (min-width:900px){
-  #track{display:block;width:auto;height:100dvh;margin-left:88px;transform:none!important;transition:none}
-  .view{display:none;width:auto;height:100dvh;padding:24px 28px}
-  .view.cur{display:block}
-  .in{max-width:1150px}
-  #nav{top:0;bottom:auto;right:auto;width:88px;height:100dvh;flex-direction:column;justify-content:flex-start;gap:6px;padding:20px 0 0;border-top:0;border-right:1px solid var(--line)}
+  #app main{margin-left:88px;padding:24px 28px 32px}
+  #nav{top:var(--th);bottom:auto;right:auto;width:88px;height:calc(100dvh - var(--th));flex-direction:column;justify-content:flex-start;gap:6px;padding:20px 0 0;border-top:0;border-right:1px solid var(--line)}
   #nav button{flex:none;height:72px}
-  #stage{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
-  #transcript{height:calc(100dvh - 230px);margin-top:0}
+  #nav .nb{left:calc(50% + 10px)}
+  #v-videos .in{max-width:none}
+  #v-videos .top2{max-width:620px}
+  #stage{grid-template-columns:7fr 3fr;gap:16px;align-items:start}
+  #transcript{height:calc(100dvh - var(--th) - 80px)}
   #stage.fs{display:flex}
+  #toast{bottom:28px}
 }
 </style>
 </head>
-<body>
+<body class="land">
 
-<section id="gate">
-  <div class="card">
-    <h1>TheBestLearning 🎬</h1>
-    <p class="sub">Learn English from real videos, word by word.</p>
-    <div class="tabs"><button id="tl" class="on">Log in</button><button id="ts">Sign up</button></div>
-    <div class="f">
-      <input id="nm" type="text" placeholder="Your name" autocomplete="name" hidden>
-      <input id="em" type="email" placeholder="Email" autocomplete="email">
-      <input id="pw" type="password" placeholder="Password (6+ characters)" autocomplete="current-password">
+<header id="top">
+  <button class="logo" id="logo" aria-label="TheBestLearning home"><span class="lg">T</span><b>TheBestLearning</b></button>
+  <div id="topr">
+    <button id="pill" hidden title="My words"><span>📚</span><b id="pc">0</b><span class="plus">+1</span></button>
+    <button class="lnk" id="tlog">Log in</button>
+  </div>
+</header>
+
+<!-- ============ LANDING ============ -->
+<section id="landing">
+  <video id="bgv" autoplay muted loop playsinline preload="auto" hidden></video>
+  <div id="demo" aria-hidden="true"><div class="fake"></div><div id="dl"></div></div>
+  <div class="shade"></div>
+  <div class="hero">
+    <h1>Learn English from real videos, word by word.</h1>
+    <div class="cta">
+      <button class="btn" id="cs">Get started free</button>
+      <div class="orl">or</div>
+      <button class="btn alt" id="cl">Log in</button>
     </div>
-    <p id="err" role="alert"></p>
-    <button class="btn" id="go">Log in</button>
-    <div class="or">or</div>
-    <button class="btn alt" id="gg">Continue with Google</button>
   </div>
 </section>
 
+<!-- ============ AUTH ============ -->
+<div class="modal" id="authm" hidden>
+  <form class="card" id="af" novalidate>
+    <button type="button" class="cx" id="ac" aria-label="Close">×</button>
+    <h2 id="at">Welcome back</h2>
+    <p class="sub" id="asub">Log in to continue learning.</p>
+    <div class="tabs"><button type="button" id="tl" class="on">Log in</button><button type="button" id="ts">Sign up</button></div>
+    <div class="f">
+      <input id="nm" name="name" type="text" placeholder="Your name" autocomplete="name" hidden>
+      <input id="em" name="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none">
+      <div class="pw"><input id="pw" name="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+    </div>
+    <p id="err" role="alert"></p>
+    <button class="btn" id="go" type="submit">Log in</button>
+  </form>
+</div>
+
+<!-- ============ APP ============ -->
 <div id="app" hidden>
-  <div id="track">
-    <main class="view cur" id="home"><div class="in">
-      <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
-      <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your device</span></div><input id="file" type="file" accept="video/*" hidden></label>
-      <p id="status"></p>
+  <main>
+    <section class="view cur" id="v-videos"><div class="in">
+      <div class="top2">
+        <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
+        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your device</span></div><input id="file" type="file" accept="video/*,audio/*" hidden></label>
+        <p id="status"></p>
+        <div id="prog" hidden><i></i></div>
+      </div>
       <div id="stage" hidden>
-        <div id="vwrap">
-          <video id="player" controls playsinline controlslist="nofullscreen"></video>
-          <div id="ytbox" hidden></div>
-          <button id="fsb" aria-label="Fullscreen with captions">⛶</button>
+        <div class="left">
+          <div id="vwrap">
+            <video id="player" controls playsinline controlslist="nofullscreen"></video>
+            <div id="ytbox" hidden></div>
+            <button id="fsb" aria-label="Fullscreen with captions">⛶</button>
+          </div>
+          <div class="card" id="cap"></div>
         </div>
         <div class="card" id="transcript"></div>
       </div>
-    </div></main>
-    <main class="view" id="profile"><div class="in">
+    </div></section>
+
+    <section class="view" id="v-words"><div class="wide" id="wbody"></div></section>
+
+    <section class="view" id="v-profile"><div class="in">
       <div class="ban"></div>
       <div class="me"><div class="av" id="av"></div><h2 id="pn"></h2><p id="pe"></p></div>
-      <div class="stats"><div class="card"><b id="s1">0</b><span>Words saved</span></div><div class="card"><b id="s2">0</b><span>Videos captioned</span></div></div>
-      <h3>My words</h3>
-      <ul id="list"></ul>
+      <div class="stats">
+        <div class="card"><b id="s1">0</b><span>Words saved</span></div>
+        <div class="card"><b id="s2">0</b><span>Videos captioned</span></div>
+      </div>
       <button class="btn alt" id="out">Sign out</button>
-    </div></main>
-  </div>
+    </div></section>
+  </main>
   <nav id="nav">
-    <button class="on" data-v="0"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
-    <button data-v="1"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
+    <button class="on" data-v="videos"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
+    <button data-v="words"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2z"/></svg>My words<span class="nb" id="nb" hidden>0</span></button>
+    <button data-v="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
   </nav>
 </div>
 
-<div id="sheet" role="dialog" aria-label="Word meaning">
-  <div id="sw"></div><div id="sc"></div><div id="se"></div>
-  <input id="sm" type="text" placeholder="Meaning in Uzbek" autocomplete="off">
-  <div class="row"><button class="btn" id="sv">Save</button><button class="btn alt" id="sd">Delete</button><button class="btn alt" id="sx">Close</button></div>
-</div>
+<div id="tip" role="dialog" aria-label="Word meaning"></div>
+<div class="modal" id="rvm" hidden><div class="card rv" id="rv"></div></div>
+<div id="toast"></div>
 
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+<script>
+(function () {
+"use strict";
 
-// Paste your own values from Firebase: Project settings > Your apps > Web app
-const firebaseConfig = {
-  apiKey: "AIzaSyAn5dEdjwlGxyeLO3bY9COJYIcVmc82Q3A",
-  authDomain: "thebestlearning.firebaseapp.com",
-  projectId: "thebestlearning",
-  appId: "1:1004702455188:web:36cff87f175cd624d76b81"
-};
-const auth = getAuth(initializeApp(firebaseConfig));
+/* Put a link to your own 10-second loop here (mp4/webm). Leave empty to use the built-in animated demo. */
+const LANDING_VIDEO = "";
+
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
-let mode = "login", KEY = "tw", words = [], segs = [], act = null, ai = -1, aj = -1, kind = "file", yt = null;
-const player = $("player"), cache = {};
+const ls = {
+  get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  del: (k) => { try { localStorage.removeItem(k); } catch (e) {} },
+};
 
-/* ---------- login ---------- */
-function setMode(m) {
-  mode = m; $("tl").classList.toggle("on", m === "login"); $("ts").classList.toggle("on", m === "signup");
-  $("nm").hidden = m === "login"; $("go").textContent = m === "login" ? "Log in" : "Create account"; $("err").textContent = "";
+let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, words = [];
+let segs = [], ai = -1, aj = -1, kind = "file", yt = null, cur = null, tipS = null;
+const player = $("player"), trc = {}, fcache = {};
+
+/* ================= API ================= */
+async function api(path, method, body) {
+  const h = {};
+  if (body) h["Content-Type"] = "application/json";
+  if (token) h.Authorization = "Bearer " + token;
+  let r;
+  try { r = await fetch(path, { method: method || "GET", headers: h, body: body ? JSON.stringify(body) : undefined }); }
+  catch (e) { throw new Error("No internet connection."); }
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const auth = path === "/api/login" || path === "/api/register";
+    if (r.status === 401 && token && !auth) signedOut();
+    const err = new Error((j && j.error) || "Server error " + r.status);
+    err.status = r.status; throw err;
+  }
+  return j;
 }
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2400); }
+
+/* ================= landing ================= */
+if (LANDING_VIDEO) { const v = $("bgv"); v.src = LANDING_VIDEO; v.hidden = false; v.play().catch(() => {}); v.onerror = () => { v.hidden = true; }; $("demo").hidden = true; }
+const DEMO = [["She", "looked", "really", "exhausted", "today."], ["Could", "you", "give", "me", "a", "hand?"], ["It's", "a", "piece", "of", "cake!"]];
+let dn = 0;
+setInterval(() => {
+  if ($("landing").hidden || $("demo").hidden) return;
+  const s = DEMO[Math.floor(dn / 6) % 3], j = dn % 6; // 3 sentences x 6 steps x ~0.55s = 10s loop
+  $("dl").innerHTML = s.map((w, k) => "<span" + (k === j ? ' class="on"' : "") + ">" + esc(w) + "</span>").join(" ");
+  dn++;
+}, 555);
+
+/* ================= auth ================= */
+let mode = "login";
+function setMode(m) {
+  mode = m;
+  $("tl").classList.toggle("on", m === "login"); $("ts").classList.toggle("on", m === "signup");
+  $("nm").hidden = m === "login";
+  $("pw").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("go").textContent = m === "login" ? "Log in" : "Create account";
+  $("at").textContent = m === "login" ? "Welcome back" : "Create your account";
+  $("asub").textContent = m === "login" ? "Log in to continue learning." : "It takes 10 seconds. No card needed.";
+  $("err").textContent = "";
+}
+function openAuth(m) { setMode(m); $("authm").hidden = false; setTimeout(() => (m === "signup" ? $("nm") : $("em")).focus(), 50); }
+function closeAuth() { $("authm").hidden = true; }
 $("tl").onclick = () => setMode("login");
 $("ts").onclick = () => setMode("signup");
-const msg = (c) => ({ "auth/invalid-credential": "Wrong email or password.", "auth/invalid-email": "That email does not look right.", "auth/email-already-in-use": "This email already has an account. Try logging in.", "auth/weak-password": "Password must be at least 6 characters.", "auth/missing-password": "Please enter a password.", "auth/popup-closed-by-user": "", "auth/operation-not-allowed": "This sign-in method is not turned on in Firebase yet.", "auth/unauthorized-domain": "Add this website address to Firebase Authorized domains." }[c] ?? "Something went wrong (" + c + ").");
-$("go").onclick = async () => {
-  $("err").textContent = "";
+$("cs").onclick = () => openAuth("signup");
+$("cl").onclick = () => openAuth("login");
+$("tlog").onclick = () => openAuth("login");
+$("ac").onclick = closeAuth;
+$("authm").addEventListener("mousedown", (e) => { if (e.target === $("authm")) closeAuth(); });
+$("eye").onclick = () => { const p = $("pw"), s = p.type === "password"; p.type = s ? "text" : "password"; $("eye").textContent = s ? "Hide" : "Show"; };
+$("af").onsubmit = async (e) => {
+  e.preventDefault();
+  const name = $("nm").value.trim(), email = $("em").value.trim(), pw = $("pw").value, er = $("err");
+  er.textContent = "";
+  if (mode === "signup" && !name) return (er.textContent = "Please enter your name.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return (er.textContent = "That email does not look right.");
+  if (pw.length < 6) return (er.textContent = "Password must be at least 6 characters.");
+  const b = $("go"), label = b.textContent; b.disabled = true; b.textContent = "Please wait…";
   try {
-    const email = $("em").value.trim(), pw = $("pw").value;
-    if (mode === "signup") {
-      const c = await createUserWithEmailAndPassword(auth, email, pw);
-      const n = $("nm").value.trim();
-      if (n) { await updateProfile(c.user, { displayName: n }); paint(auth.currentUser); }
-    } else await signInWithEmailAndPassword(auth, email, pw);
-  } catch (e) { $("err").textContent = msg(e.code); }
+    const j = await api(mode === "login" ? "/api/login" : "/api/register", "POST", { name, email, password: pw });
+    token = j.token; ls.set("tbl_token", token);
+    await enter(j.user);
+    closeAuth(); $("pw").value = "";
+  } catch (err) { er.textContent = err.message; }
+  finally { b.disabled = false; b.textContent = label; }
 };
-$("gg").onclick = () => signInWithPopup(auth, new GoogleAuthProvider()).catch((e) => { $("err").textContent = msg(e.code); });
-$("out").onclick = () => signOut(auth);
-onAuthStateChanged(auth, (u) => {
-  $("gate").hidden = !!u; $("app").hidden = !u;
-  if (u) { KEY = "tw_" + u.uid; load(); paint(u); setView(0); drawList(); }
-});
-function paint(u) {
-  const name = u.displayName || u.email.split("@")[0];
-  $("pn").textContent = name; $("pe").textContent = u.email;
-  $("av").innerHTML = u.photoURL ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(u.photoURL) + '">' : esc(name[0].toUpperCase());
-}
 
-/* ---------- navigation: tabs, swipe (touch), keyboard (computer) ---------- */
-function setView(n) {
-  $("track").style.transform = n ? "translateX(-50%)" : "none";
-  $("home").classList.toggle("cur", !n); $("profile").classList.toggle("cur", !!n);
-  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", +b.dataset.v === n));
+async function enter(user) {
+  me = user;
+  const [m, w] = await Promise.all([api("/api/me"), api("/api/words")]);
+  stats = m.stats; words = w.words;
+  document.body.classList.remove("land");
+  $("landing").hidden = true; $("tlog").hidden = true; $("pill").hidden = false; $("app").hidden = false;
+  paintProfile(); paintStats(); go("videos");
 }
-document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => setView(+b.dataset.v)));
-let x0 = 0, y0 = 0, skip = false;
-addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; skip = !!e.target.closest("video,#ytbox,#sheet,input") || $("stage").classList.contains("fs"); }, { passive: true });
-addEventListener("touchend", (e) => {
-  const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-  if (skip || $("app").hidden || innerWidth >= 900 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  setView(dx < 0 ? 1 : 0); // swipe left = profile, swipe right = home
-}, { passive: true });
-addEventListener("keydown", (e) => {
-  if (e.target.matches("input") || kind !== "file" || !player.src) return;
-  if (e.code === "Space") { e.preventDefault(); player.paused ? player.play() : player.pause(); }
-  if (e.code === "ArrowLeft") player.currentTime -= 5;
-  if (e.code === "ArrowRight") player.currentTime += 5;
-  if (e.code === "Escape") exitFs();
-});
-
-/* ---------- saved words ---------- */
-function load() { try { words = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { words = []; } }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(words)); } catch (e) {} drawList(); }
-function drawList() {
-  $("s1").textContent = words.length;
-  let v = 0; try { v = +localStorage.getItem(KEY + "_v") || 0; } catch (e) {}
-  $("s2").textContent = v;
-  $("list").innerHTML = words.length ? words.map((x, i) => '<li><div class="t"><b>' + esc(x.word) + "</b> – " + esc(x.meaning) + "<small>" + esc(x.sentence) + '</small></div><button class="x" data-i="' + i + '" aria-label="Delete">×</button></li>').join("") : '<li><div class="t"><small>No words yet. Tap a word in a caption to add one.</small></div></li>';
+function signedOut() {
+  token = null; ls.del("tbl_token"); me = null; words = []; stats = { words: 0, videos: 0 };
+  resetStage(); closeTip(); $("rvm").hidden = true;
+  $("app").hidden = true; $("pill").hidden = true; $("tlog").hidden = false; $("landing").hidden = false;
+  document.body.classList.add("land");
 }
-$("list").onclick = (e) => { const b = e.target.closest(".x"); if (!b) return; words.splice(+b.dataset.i, 1); save(); drawT(); };
+$("out").onclick = async () => { try { await api("/api/logout", "POST", {}); } catch (e) {} signedOut(); };
+$("logo").onclick = () => { if (me) go("videos"); else closeAuth(); window.scrollTo(0, 0); };
 
-/* ---------- server calls ---------- */
-const status = (t, bad) => { $("status").textContent = t; $("status").className = bad ? "bad" : ""; };
-async function post(path, body) {
-  const t = await auth.currentUser.getIdToken();
-  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + t }, body: JSON.stringify(body) });
-  if (!r.ok) throw new Error((await r.text()).slice(0, 120) || r.status);
-  return r.json();
+/* ================= navigation ================= */
+function go(v) {
+  document.querySelectorAll(".view").forEach((s) => s.classList.toggle("cur", s.id === "v-" + v));
+  document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+  closeTip(); window.scrollTo(0, 0);
+  if (v === "words") renderWords();
+  if (v === "profile") paintProfile();
 }
+document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
+$("pill").onclick = () => go("words");
 
-/* ---------- player (file or YouTube) ---------- */
+function paintProfile() {
+  if (!me) return;
+  const n = me.name || me.email.split("@")[0];
+  $("pn").textContent = n; $("pe").textContent = me.email; $("av").textContent = n[0].toUpperCase();
+}
+function paintStats() {
+  $("s1").textContent = stats.words; $("s2").textContent = stats.videos; $("pc").textContent = stats.words;
+  $("nb").hidden = !stats.words; $("nb").textContent = stats.words;
+}
+function bump() { const p = $("pill"); p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
+
+/* ================= player ================= */
 const time = () => (kind === "yt" ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : player.currentTime);
-const pauseP = () => { if (kind === "yt") { yt && yt.pauseVideo && yt.pauseVideo(); } else player.pause(); };
-function showStage() { $("stage").hidden = false; segs = []; drawT(); }
+const pauseP = () => { if (kind === "yt") { if (yt && yt.pauseVideo) yt.pauseVideo(); } else player.pause(); };
+const playing = () => (kind === "yt" ? !!(yt && yt.getPlayerState && yt.getPlayerState() === 1) : !player.paused && !player.ended);
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null; };
 const ytApi = () => new Promise((ok) => { if (window.YT && YT.Player) return ok(); const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s); window.onYouTubeIframeAPIReady = ok; });
+function resetStage() {
+  segs = []; ai = aj = -1; cur = null;
+  try { player.pause(); } catch (e) {}
+  player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
+  $("stage").hidden = true; exitFs(); status("");
+}
+function showStage() { $("stage").hidden = false; segs = []; drawT(); }
 async function loadYT(id) {
   await ytApi(); kind = "yt"; player.pause(); player.hidden = true; $("ytbox").hidden = false;
   if (yt && yt.destroy) yt.destroy();
   $("ytbox").innerHTML = '<div id="ytp"></div>';
   yt = new YT.Player("ytp", { videoId: id, playerVars: { playsinline: 1, fs: 0, rel: 0 } });
 }
+function status(t, cls) {
+  const el = $("status"); el.className = cls || "";
+  el.innerHTML = cls === "good" ? '<span class="tick">✓</span><span>' + esc(t) + "</span>" : esc(t);
+}
+function prog(p) { const b = $("prog"); b.hidden = p == null; if (p != null) b.firstElementChild.style.width = Math.round(p * 100) + "%"; }
+
+async function finishVideo(title) {
+  prog(null); status("Captions ready", "good");
+  try { const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title }); stats = j.stats; paintStats(); } catch (e) {}
+}
+
 $("goyt").onclick = async () => {
   const id = ytId($("url").value);
-  if (!id) return status("That does not look like a YouTube link.", true);
-  showStage(); await loadYT(id); status("Getting captions…");
-  try { add((await post("/api/yt", { id })).segments, 0); status("Captions ready ✓"); countVideo(); }
-  catch (e) { status("No readable captions for this video (" + e.message + "). Try another video, or upload a file.", true); }
+  if (!id) return status("That does not look like a YouTube link.", "bad");
+  resetStage(); cur = { kind: "yt", key: id, yt: id }; showStage(); await loadYT(id); status("Getting captions…");
+  try { const j = await api("/api/yt", "POST", { id }); add(j.segments, 0); await finishVideo("YouTube " + id); }
+  catch (e) { status("No readable captions for this video. Try another video, or upload a file.", "bad"); }
 };
-function countVideo() { try { localStorage.setItem(KEY + "_v", (+localStorage.getItem(KEY + "_v") || 0) + 1); } catch (x) {} drawList(); }
 
-/* fullscreen: video on top, captions under it */
-function exitFs() { $("stage").classList.remove("fs"); $("fsb").textContent = "⛶"; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
-$("fsb").onclick = async () => {
-  const st = $("stage");
-  if (st.classList.contains("fs")) return exitFs();
-  st.classList.add("fs"); $("fsb").textContent = "✕";
-  try { await st.requestFullscreen(); } catch (e) {} // if unsupported, the page-sized layout still works
+$("file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true;
+  const url = URL.createObjectURL(f);
+  cur = { kind: "file", key: "file:" + f.name + ":" + f.size, yt: null, url };
+  player.src = url; showStage();
+  try {
+    status("Preparing audio…");
+    const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
+    for (let i = 0; i < total; i++) {
+      status("Creating captions… " + (i + 1) + " / " + total); prog(i / total);
+      const part = pcm.subarray(i * CH, (i + 1) * CH);
+      let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
+      if (peak < 0.01) continue;
+      const a = b64(wav(part)); let r;
+      for (let t = 0; t < 2; t++) { try { r = await api("/api/transcribe", "POST", { audio: a }); break; } catch (er) { if (t || er.status === 401) throw er; } }
+      add(r.segments, i * 30);
+    }
+    if (!segs.length) throw new Error("No speech found in this file.");
+    await finishVideo(f.name);
+  } catch (err) { prog(null); status("Could not create captions: " + err.message, "bad"); }
 };
-document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) exitFs(); });
-
-/* ---------- automatic captions from an uploaded file ---------- */
 async function toPCM(f) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
   const buf = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
@@ -288,33 +482,33 @@ function wav(f) {
   return new Uint8Array(b);
 }
 function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
-$("file").onchange = async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  if (yt && yt.destroy) { yt.destroy(); yt = null; }
-  kind = "file"; $("ytbox").hidden = true; $("ytbox").innerHTML = ""; player.hidden = false;
-  player.src = URL.createObjectURL(f); showStage();
-  try {
-    status("Preparing audio…");
-    const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
-    for (let i = 0; i < total; i++) {
-      status("Creating captions… " + (i + 1) + " / " + total);
-      const part = pcm.subarray(i * CH, (i + 1) * CH);
-      let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
-      if (peak < 0.01) continue; // silence
-      add((await post("/api/transcribe", { audio: b64(wav(part)) })).segments, i * 30);
-    }
-    status("Captions ready ✓"); countVideo();
-  } catch (err) { status("Could not create captions: " + err.message, true); }
-};
 
-/* ---------- captions: add, translate lines, draw, follow the video ---------- */
+/* fullscreen: video on top, captions under it */
+function exitFs() { $("stage").classList.remove("fs"); $("fsb").textContent = "⛶"; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+$("fsb").onclick = async () => {
+  const st = $("stage");
+  if (st.classList.contains("fs")) return exitFs();
+  st.classList.add("fs"); $("fsb").textContent = "✕";
+  try { await st.requestFullscreen(); } catch (e) {}
+  closeTip();
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) exitFs(); });
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeTip(); exitFs(); }
+  if (e.target.matches("input,textarea") || kind !== "file" || !player.src || $("app").hidden || !$("v-videos").classList.contains("cur")) return;
+  if (e.code === "Space") { e.preventDefault(); player.paused ? player.play() : player.pause(); }
+  if (e.code === "ArrowLeft") player.currentTime -= 5;
+  if (e.code === "ArrowRight") player.currentTime += 5;
+});
+
+/* ================= captions ================= */
 function add(list, off) {
   const fresh = [];
   for (const g of list || []) {
     const text = (g.text || "").trim(); if (!text) continue;
     const s = g.start + off, e = g.end + off;
     let w = (g.words || []).map((x) => ({ t: (x.word || "").trim(), s: x.start + off, e: x.end + off })).filter((x) => x.t);
-    if (!w.length) { // no word times: spread evenly by word length
+    if (!w.length) {
       const p = text.split(/\s+/), tot = p.join("").length || 1; let c = s;
       w = p.map((t) => { const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d }; c += d; return o; });
     }
@@ -325,59 +519,269 @@ function add(list, off) {
 async function trLines(list) {
   for (let i = 0; i < list.length; i += 25) {
     const part = list.slice(i, i + 25);
-    try { const r = await post("/api/translate-lines", { lines: part.map((g) => g.text) }); part.forEach((g, k) => (g.uz = r.lines[k] || "")); drawT(); } catch (e) {}
+    try {
+      const r = await api("/api/translate-lines", "POST", { lines: part.map((g) => g.text) });
+      part.forEach((g, k) => { g.uz = r.lines[k] || ""; setUz(g); });
+    } catch (e) {}
   }
 }
+function setUz(g) {
+  const i = segs.indexOf(g); if (i < 0) return;
+  const el = $("transcript").querySelector('.seg[data-i="' + i + '"] .uz'); if (el) el.textContent = g.uz;
+  if (ai === i) { const c = $("cap").querySelector(".uz"); if (c) c.textContent = g.uz; }
+}
+const wordsHTML = (g, i) => '<span class="en">' + g.w.map((x, j) => '<span class="w" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>";
 function drawT() {
-  const saved = new Set(words.map((x) => x.word));
-  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '"><span class="en">' + g.w.map((x, j) => '<span class="w' + (saved.has(norm(x.t)) ? " saved" : "") + '" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>" + (g.uz ? '<span class="uz">' + esc(g.uz) + "</span>" : "") + "</p>").join("") : '<p class="hint">Captions will appear here…</p>';
-  ai = -1; aj = -1; sync();
+  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '">' + wordsHTML(g, i) + '<span class="uz">' + esc(g.uz) + "</span></p>").join("") : '<p class="hint">Captions will appear here…</p>';
+  ai = -1; aj = -1; drawCap(-1); markSaved(); sync();
+}
+function drawCap(i) {
+  $("cap").innerHTML = i >= 0 ? wordsHTML(segs[i], i) + '<span class="uz">' + esc(segs[i].uz) + "</span>" : '<p class="hint">Press play — captions appear here. Tap any word to translate it.</p>';
+  markSaved();
+}
+function markSaved() {
+  const set = new Set(words.map((x) => x.word));
+  document.querySelectorAll("#stage .w").forEach((el) => el.classList.toggle("saved", set.has(norm(el.textContent))));
 }
 function sync() {
   const t = time(); let i = -1, j = -1;
   for (let k = segs.length - 1; k >= 0; k--) if (segs[k].s <= t) { i = k; break; }
   if (i >= 0 && t > segs[i].e + 0.7) i = -1;
   if (i >= 0) { const w = segs[i].w; for (let k = w.length - 1; k >= 0; k--) if (w[k].s <= t) { j = k; break; } }
-  const q = (s) => $("transcript").querySelector(s);
   if (i !== ai) {
-    q(".seg.act")?.classList.remove("act");
-    const el = i >= 0 ? q('.seg[data-i="' + i + '"]') : null;
-    if (el) { el.classList.add("act"); const p = $("transcript"); p.scrollTo({ top: el.offsetTop - p.clientHeight / 2 + el.clientHeight / 2 }); }
+    const tr = $("transcript");
+    const old = tr.querySelector(".seg.act"); if (old) old.classList.remove("act");
+    const el = i >= 0 ? tr.querySelector('.seg[data-i="' + i + '"]') : null;
+    if (el) { el.classList.add("act"); tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 }); }
+    drawCap(i);
   }
   if (i !== ai || j !== aj) {
-    q(".w.now")?.classList.remove("now");
-    if (i >= 0 && j >= 0) q('.w[data-i="' + i + '"][data-j="' + j + '"]')?.classList.add("now");
+    document.querySelectorAll("#stage .w.now").forEach((x) => x.classList.remove("now"));
+    if (i >= 0 && j >= 0) document.querySelectorAll('#stage .w[data-i="' + i + '"][data-j="' + j + '"]').forEach((x) => x.classList.add("now"));
   }
   ai = i; aj = j;
 }
-setInterval(() => { if (!$("app").hidden && segs.length) sync(); }, 80); // follows play, pause and seeking for both file and YouTube
+setInterval(() => {
+  if ($("app").hidden || $("stage").hidden) return;
+  if (segs.length) sync();
+  if (tipS && Date.now() - tipS.t0 > 900 && playing()) closeTip();
+}, 90);
 
-/* ---------- tap a word: automatic Uzbek meaning ---------- */
-$("transcript").onclick = async (e) => {
+/* ================= tooltip: translation, pronunciation, + Save ================= */
+const say = (t) => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
+$("stage").addEventListener("click", (e) => {
   const el = e.target.closest(".w"); if (!el) return;
-  pauseP();
-  const g = segs[+el.dataset.i], k = norm(g.w[+el.dataset.j].t); if (!k) return;
-  const f = words.find((x) => x.word === k && x.sentence === g.text);
-  act = { word: k, sentence: g.text }; $("se").textContent = "";
-  $("sw").textContent = k; $("sc").textContent = "“" + g.text + "”"; $("sm").value = f ? f.meaning : "";
-  ($("stage").classList.contains("fs") ? $("stage") : document.body).appendChild($("sheet")); // keeps it visible in fullscreen
-  $("sheet").classList.add("open");
-  if (f) return;
-  const ck = k + "|" + g.text; $("sm").placeholder = "Translating…";
+  pauseP(); openTip(el);
+});
+document.addEventListener("click", (e) => { if (tipS && !e.target.closest(".w,#tip")) closeTip(); });
+addEventListener("resize", () => placeTip());
+addEventListener("scroll", () => placeTip(), true);
+
+function openTip(el) {
+  const i = +el.dataset.i, j = +el.dataset.j, g = segs[i]; if (!g) return;
+  const w = g.w[j], k = norm(w.t); if (!k) return;
+  const saved = words.find((x) => x.word === k && x.sentence === g.text) || null;
+  tipS = { el, i, j, k, g, w, saved, t0: Date.now() };
+  const t = $("tip");
+  (($("stage").classList.contains("fs")) ? $("stage") : document.body).appendChild(t);
+  t.innerHTML = '<div class="tw">' + esc(k) + '</div><input id="tm" type="text" autocomplete="off" placeholder="Translating…" value="' + esc(saved ? saved.meaning : "") + '">'
+    + '<div class="ta"><button class="say" id="tsp" aria-label="Pronounce">🔊</button><button class="btn' + (saved ? " done" : "") + '" id="tsv">' + (saved ? "✓ Saved" : "+ Save") + "</button>" + (saved ? '<button class="rm" id="trm" aria-label="Remove">🗑</button>' : "") + '</div><p class="te" id="te" hidden></p><i class="arrow"></i>';
+  t.classList.add("open"); placeTip();
+  $("tsp").onclick = () => say(k);
+  $("tsv").onclick = saveTip;
+  if (saved) $("trm").onclick = removeTip;
+  say(k);
+  if (saved) return;
+  const ck = k + "|" + g.text;
+  (async () => {
+    try {
+      if (!trc[ck]) trc[ck] = (await api("/api/translate", "POST", { word: k, sentence: g.text })).meaning;
+      if (tipS && tipS.k === k && tipS.g === g && !$("tm").value) $("tm").value = trc[ck];
+    } catch (err) { if ($("tm")) $("tm").placeholder = "Type the meaning"; }
+  })();
+}
+function placeTip() {
+  if (!tipS) return;
+  let el = tipS.el;
+  if (!el.isConnected) {
+    el = document.querySelector('#stage .w[data-i="' + tipS.i + '"][data-j="' + tipS.j + '"]');
+    if (!el) return closeTip(); tipS.el = el;
+  }
+  const r = el.getBoundingClientRect(), t = $("tip"), tw = t.offsetWidth, th = t.offsetHeight;
+  let left = r.left + r.width / 2 - tw / 2; left = Math.max(8, Math.min(left, innerWidth - tw - 8));
+  let top = r.top - th - 12, below = false;
+  if (top < 8) { top = r.bottom + 12; below = true; }
+  t.style.left = left + "px"; t.style.top = top + "px";
+  t.style.setProperty("--ax", Math.max(14, Math.min(tw - 14, r.left + r.width / 2 - left)) + "px");
+  t.classList.toggle("below", below);
+}
+function closeTip() { tipS = null; const t = $("tip"); t.classList.remove("open"); try { speechSynthesis.cancel(); } catch (e) {} }
+function tipErr(m) { const e = $("te"); if (e) { e.textContent = m; e.hidden = false; } }
+
+async function saveTip() {
+  const s = tipS; if (!s || s.saved) return;
+  const m = $("tm").value.trim();
+  if (!m) { $("tm").focus(); return tipErr("Type or wait for the meaning first."); }
+  const b = $("tsv"); b.disabled = true; b.textContent = "Saving…";
+  const cs = Math.max(0, s.w.s - 1.5), ce = cs + 4, c = cur || { kind: "file", key: "", yt: null };
   try {
-    cache[ck] = cache[ck] || (await post("/api/translate", { word: k, sentence: g.text })).meaning;
-    if (act && act.word === k && act.sentence === g.text && !$("sm").value) $("sm").value = cache[ck];
-  } catch (err) { $("sm").placeholder = "Type the meaning"; $("se").textContent = "Translation failed: " + err.message; }
-};
-const closeSheet = () => { $("sheet").classList.remove("open"); act = null; };
-$("sx").onclick = closeSheet;
-$("sv").onclick = () => {
-  const m = $("sm").value.trim(); if (!act || !m) return;
-  const f = words.find((x) => x.word === act.word && x.sentence === act.sentence);
-  if (f) f.meaning = m; else words.unshift({ word: act.word, sentence: act.sentence, meaning: m });
-  save(); closeSheet(); drawT();
-};
-$("sd").onclick = () => { if (!act) return; words = words.filter((x) => !(x.word === act.word && x.sentence === act.sentence)); save(); closeSheet(); drawT(); };
+    const j = await api("/api/words", "POST", { word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, vkey: c.key, yt_id: c.yt, cs: +cs.toFixed(2), ce: +ce.toFixed(2) });
+    const rec = { id: j.id, word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, yt_id: c.yt, cs, ce, has_frames: false, reps: 0, ease: 2.5, ivl: 0, reviewed: 0, due: Date.now(), created: Date.now(), state: "new" };
+    const old = words.findIndex((x) => x.id === rec.id);
+    if (old >= 0) words[old] = Object.assign(words[old], { meaning: m }); else words.unshift(rec);
+    stats = j.stats; paintStats(); bump(); markSaved();
+    s.saved = words.find((x) => x.id === j.id);
+    if (tipS === s) { b.disabled = false; b.classList.add("done"); b.textContent = "✓ Saved"; }
+    if (c.kind === "file" && c.url && old < 0) grab(c.url, [cs + 0.4, cs + 2, cs + 3.6]).then((fr) => api("/api/words/" + j.id + "/frames", "PUT", { frames: fr }).then(() => { fcache[j.id] = fr; const w = words.find((x) => x.id === j.id); if (w) w.has_frames = true; })).catch(() => {});
+  } catch (err) { b.disabled = false; b.textContent = "+ Save"; tipErr(err.message); }
+}
+async function removeTip() {
+  const s = tipS; if (!s || !s.saved) return;
+  try {
+    const j = await api("/api/words/" + s.saved.id, "DELETE");
+    words = words.filter((x) => x.id !== s.saved.id); stats = j.stats; paintStats(); markSaved(); closeTip();
+  } catch (err) { tipErr(err.message); }
+}
+
+/* 3 tiny frames from the uploaded video = looped "micro clip" for the flashcard */
+async function grab(url, times) {
+  const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = no; setTimeout(no, 8000); });
+  const W = 192, H = Math.round((W * (v.videoHeight || 9)) / (v.videoWidth || 16)), c = document.createElement("canvas"); c.width = W; c.height = H;
+  const x = c.getContext("2d"), out = [];
+  for (const t of times) {
+    await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 3000); v.currentTime = Math.max(0, Math.min(t, (v.duration || t) - 0.1)); });
+    x.drawImage(v, 0, 0, W, H); out.push(c.toDataURL("image/jpeg", 0.55));
+  }
+  v.removeAttribute("src"); v.load();
+  return out;
+}
+
+/* ================= My words: grid + flashcards ================= */
+let filter = "all";
+const dueText = (w) => { const d = w.due - Date.now(); if (d <= 0) return "Due now"; const h = d / 36e5; return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d"; };
+const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
+function ytClip(w, auto) {
+  const id = esc(w.yt_id), s = Math.floor(w.cs), e = Math.max(Math.ceil(w.ce), s + 3);
+  return '<iframe allow="autoplay; encrypted-media" allowfullscreen src="https://www.youtube.com/embed/' + id + "?start=" + s + "&end=" + e + "&autoplay=1&mute=1&loop=1&playlist=" + id + '&controls=0&playsinline=1&rel=0&modestbranding=1"></iframe>';
+}
+function clipHTML(w, auto) {
+  if (w.kind === "yt" && w.yt_id) return auto ? '<div class="clip">' + ytClip(w) + "</div>" : '<div class="clip yt" data-id="' + w.id + '"><img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + esc(w.yt_id) + '/mqdefault.jpg"><span class="play">▶</span></div>';
+  if (w.has_frames) return '<div class="clip fr" data-id="' + w.id + '" data-need="1"><img alt=""></div>';
+  return '<div class="clip none"><span>🎬</span></div>';
+}
+function cardHTML(w) {
+  return '<article class="fc" data-id="' + w.id + '">' + clipHTML(w)
+    + '<button class="del" data-id="' + w.id + '" aria-label="Delete">×</button><div class="fb"><div class="fw">' + esc(w.word) + '<button class="say2" data-w="' + esc(w.word) + '" aria-label="Pronounce">🔊</button></div>'
+    + '<div class="fm">' + esc(w.meaning) + '</div><div class="fs2"><span class="bd ' + w.state + '">' + STATE[w.state] + "</span><span>" + dueText(w) + "</span></div></div></article>";
+}
+function renderWords() {
+  const root = $("wbody");
+  if (!words.length) {
+    root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption and press “+ Save”. It will show up here as a flashcard.</p><button class="btn" id="egov">Go to Videos and save your first word</button></div>';
+    return;
+  }
+  const now = Date.now(), cnt = { all: words.length, due: 0, new: 0, learning: 0, mastered: 0 };
+  words.forEach((w) => { cnt[w.state]++; if (w.due <= now) cnt.due++; });
+  const list = words.filter((w) => filter === "all" || (filter === "due" ? w.due <= now : w.state === filter));
+  const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " " + cnt[k] + "</button>";
+  root.innerHTML = '<div class="whead"><h2>' + words.length + " Words saved</h2><button class=\"btn sm\" id=\"rvs\"" + (cnt.due ? "" : " disabled") + ">" + (cnt.due ? "Review " + cnt.due + " due" : "Nothing due") + "</button></div>"
+    + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + "</div>"
+    + '<div class="grid">' + (list.length ? list.map(cardHTML).join("") : '<p class="sub">No words here yet.</p>') + "</div>";
+  observeClips(root);
+}
+const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) { io.unobserve(en.target); loadFrames(en.target); } }), { rootMargin: "200px" }) : null;
+function observeClips(root) { root.querySelectorAll(".clip[data-need]").forEach((el) => (io ? io.observe(el) : loadFrames(el))); }
+async function loadFrames(el) {
+  const id = +el.dataset.id;
+  if (!fcache[id]) { try { fcache[id] = (await api("/api/words/" + id + "/frames")).frames || []; } catch (e) { fcache[id] = []; } }
+  const f = fcache[id], img = el.querySelector("img");
+  if (!f.length) { el.className = "clip none"; el.innerHTML = "<span>🎬</span>"; return; }
+  if (img) img.src = f[0];
+}
+setInterval(() => {
+  document.querySelectorAll(".clip.fr").forEach((el) => {
+    const f = fcache[+el.dataset.id]; if (!f || f.length < 2) return;
+    const k = ((+el.dataset.k || 0) + 1) % f.length; el.dataset.k = k; const img = el.querySelector("img"); if (img) img.src = f[k];
+  });
+}, 650);
+
+$("wbody").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.closest("#egov")) return go("videos");
+  const ch = t.closest(".chip"); if (ch) { filter = ch.dataset.f; return renderWords(); }
+  if (t.closest("#rvs")) return startReview();
+  const sy = t.closest(".say2"); if (sy) return say(sy.dataset.w);
+  const d = t.closest(".del");
+  if (d) {
+    try { const j = await api("/api/words/" + d.dataset.id, "DELETE"); words = words.filter((x) => x.id !== +d.dataset.id); stats = j.stats; paintStats(); renderWords(); markSaved(); }
+    catch (err) { toast(err.message); }
+    return;
+  }
+  const yc = t.closest(".clip.yt");
+  if (yc) {
+    document.querySelectorAll("#wbody .clip:not(.yt):has(iframe)").forEach((x) => { const w = words.find((z) => z.id === +x.closest(".fc").dataset.id); if (w) x.outerHTML = clipHTML(w); });
+    const w = words.find((z) => z.id === +yc.dataset.id); if (w) yc.outerHTML = clipHTML(w, true);
+  }
+});
+
+/* ================= SRS review ================= */
+// Same formula as the server (grade 0 = Again, 1 = Good, 2 = Easy)
+function sched(w, g) {
+  let reps = w.reps, ease = w.ease, ivl = w.ivl;
+  if (g === 0) return { ivl: 0, label: "10 min" };
+  if (reps === 0) ivl = g === 2 ? 4 : 1;
+  else if (reps === 1) ivl = g === 2 ? 7 : 3;
+  else ivl = Math.max(ivl + 1, Math.round(ivl * ease * (g === 2 ? 1.3 : 1)));
+  return { ivl, label: ivl + " d" };
+}
+let rq = [], rtotal = 0, rc = null, shown = false;
+function startReview() {
+  const now = Date.now();
+  rq = words.filter((w) => w.due <= now).sort((a, b) => a.due - b.due);
+  if (!rq.length) return toast("Nothing to review right now.");
+  rtotal = rq.length; $("rvm").hidden = false; nextCard();
+}
+function nextCard() { if (!rq.length) return finishReview(); rc = rq[0]; shown = false; drawReview(); }
+function drawReview() {
+  const w = rc, r = $("rv");
+  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>Review</span><span>' + (rtotal - rq.length + 1) + " / " + rtotal + "</span></div>"
+    + clipHTML(w, true).replace('class="clip"', 'class="clip" style="border-radius:12px"')
+    + '<div class="rw">' + esc(w.word) + '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button></div><p class="rs">“' + esc(w.sentence) + "”</p>"
+    + (shown ? '<p class="rm">' + esc(w.meaning) + '</p><div class="gr"><button class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button><button data-g="1">Good<small>' + sched(w, 1).label + '</small></button><button class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
+      : '<button class="btn" id="rvshow">Show answer</button>');
+  if (!(w.kind === "yt" && w.yt_id) && w.has_frames) { const c = r.querySelector(".clip"); c.className = "clip fr"; c.dataset.id = w.id; c.dataset.need = "1"; c.innerHTML = "<img alt=\"\">"; loadFrames(c); }
+}
+function finishReview() {
+  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">Great work. Come back when more words are due.</p><button class="btn" id="rvx2">Done</button></div>';
+}
+function closeReview() { $("rvm").hidden = true; renderWords(); }
+$("rv").addEventListener("click", async (e) => {
+  const t = e.target;
+  if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
+  if (t.closest("#rvsay")) return say(rc.word);
+  if (t.closest("#rvshow")) { shown = true; return drawReview(); }
+  const g = t.closest("[data-g]");
+  if (g && rc) {
+    const grade = +g.dataset.g, cardNow = rc; g.disabled = true;
+    try {
+      const j = await api("/api/words/" + cardNow.id + "/review", "POST", { grade });
+      const k = words.findIndex((x) => x.id === cardNow.id); if (k >= 0) words[k] = Object.assign(words[k], j.word);
+      rq.shift(); if (grade === 0) rq.push(words[k]);
+      nextCard();
+    } catch (err) { g.disabled = false; toast(err.message); }
+  }
+});
+$("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
+
+/* ================= boot ================= */
+(async function boot() {
+  setMode("login");
+  if (!token) return;
+  try { const m = await api("/api/me"); await enter(m.user); }
+  catch (e) { if (e.status === 401) signedOut(); else { toast(e.message); } }
+})();
+})();
 </script>
 </body>
 </html>
