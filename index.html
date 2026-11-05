@@ -275,7 +275,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
     <section class="view cur" id="v-videos"><div class="in">
       <div class="top2">
         <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
-        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your device</span></div><input id="file" type="file" accept="video/*,audio/*" hidden></label>
+        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your device</span></div><input id="file" type="file" accept=".mp4,.mov,.m4v,.webm,.mkv,.3gp,.mp3,.m4a,.wav,.aac,.ogg,.opus,video/*,audio/*,application/octet-stream" hidden></label>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
       </div>
@@ -470,6 +470,7 @@ const playing = () => (kind === "yt" ? !!(yt && yt.getPlayerState && yt.getPlaye
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null; };
 const ytApi = () => new Promise((ok) => { if (window.YT && YT.Player) return ok(); const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s); window.onYouTubeIframeAPIReady = ok; });
 function resetStage() {
+  for (const k in pf) delete pf[k];
   segs = []; ai = aj = -1; cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
@@ -503,38 +504,57 @@ $("goyt").onclick = async () => {
 
 $("file").onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  if (f.type && !/^(video|audio)\//.test(f.type) && f.type !== "application/octet-stream") return status("Please choose a video or audio file.", "bad");
   resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true;
   const url = URL.createObjectURL(f);
   cur = { kind: "file", key: "file:" + f.name + ":" + f.size, yt: null, url };
-  player.src = url; showStage();
+  const me3 = cur; player.src = url; showStage();
   try {
-    status("Preparing audio…");
+    status("Preparing audio… long files can take a minute");
     const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
-    for (let i = 0; i < total; i++) {
-      status("Creating captions… " + (i + 1) + " / " + total); prog(i / total);
-      const part = pcm.subarray(i * CH, (i + 1) * CH);
-      let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
-      if (peak < 0.01) continue;
-      const a = b64(wav(part)); let r;
-      for (let t = 0; t < 2; t++) { try { r = await api("/api/transcribe", "POST", { audio: a }); break; } catch (er) { if (t || er.status === 401) throw er; } }
-      add(r.segments, i * 30);
-    }
+    const res = new Array(total).fill(null); let next = 0, flushed = 0, done = 0, failed = 0;
+    const flush = () => {
+      if (cur !== me3) return;
+      while (flushed < total && res[flushed]) { const r = res[flushed]; if (r.length) add(r, flushed * 30); res[flushed] = []; flushed++; }
+    };
+    const worker = async () => {
+      while (next < total && cur === me3) {
+        const i = next++, part = pcm.subarray(i * CH, (i + 1) * CH);
+        let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
+        let out = [];
+        if (peak > 300) {
+          const a2 = b64(wav(part)); let ok = false;
+          for (let t = 0; t < 3 && !ok; t++) {
+            try { out = (await api("/api/transcribe", "POST", { audio: a2 })).segments || []; ok = true; }
+            catch (er) { if (er.status === 401) throw er; await new Promise((r) => setTimeout(r, 900 * (t + 1))); }
+          }
+          if (!ok) failed++;
+        }
+        res[i] = out; done++;
+        status("Creating captions… " + done + " / " + total); prog(done / total); flush();
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (cur !== me3) return;
+    flush();
     if (!segs.length) throw new Error("No speech found in this file.");
     await finishVideo(f.name);
+    if (failed) toast(failed + " short part(s) could not be captioned.");
   } catch (err) { prog(null); status("Could not create captions: " + err.message, "bad"); }
 };
 async function toPCM(f) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-  const buf = await ctx.decodeAudioData(await f.arrayBuffer()); ctx.close();
-  const n = buf.length, ch = buf.numberOfChannels, out = new Float32Array(n);
-  for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch; }
+  let buf; try { buf = await ctx.decodeAudioData(await f.arrayBuffer()); } finally { ctx.close(); }
+  const n = buf.length, ch = buf.numberOfChannels, out = new Int16Array(n), d = [];
+  for (let c = 0; c < ch; c++) d.push(buf.getChannelData(c));
+  for (let i = 0; i < n; i++) { let s = 0; for (let c = 0; c < ch; c++) s += d[c][i]; s /= ch; out[i] = s < 0 ? Math.max(-1, s) * 32768 : Math.min(1, s) * 32767; }
   return out;
 }
 function wav(f) {
   const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
   s(0, "RIFF"); v.setUint32(4, 36 + f.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
   v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, f.length * 2, true);
-  for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+  for (let i = 0; i < f.length; i++) v.setInt16(44 + i * 2, f[i], true);
   return new Uint8Array(b);
 }
 function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
@@ -559,7 +579,7 @@ addEventListener("keydown", (e) => {
 
 /* ================= captions ================= */
 function add(list, off) {
-  const fresh = [];
+  const fresh = [], base = segs.length;
   for (const g of list || []) {
     const text = (g.text || "").trim(); if (!text) continue;
     const s = g.start + off, e = g.end + off;
@@ -570,9 +590,12 @@ function add(list, off) {
     }
     const seg = { s, e, text, w, uz: "" }; segs.push(seg); fresh.push(seg);
   }
-  drawT(); trLines(fresh);
+  appendT(base); trLines(fresh);
+  if (base === 0) { prefetch(0); prefetch(1); prefetch(2); }
 }
-async function trLines(list) {
+let trQ = Promise.resolve();
+function trLines(list) { trQ = trQ.then(() => trRun(list)); }
+async function trRun(list) {
   for (let i = 0; i < list.length; i += 25) {
     const part = list.slice(i, i + 25);
     try {
@@ -591,6 +614,21 @@ function drawT() {
   ai = -1; aj = -1; drawCap(-1); markSaved(); sync();
 }
 function drawCap() { markSaved(); }
+function appendT(base) {
+  if (base === 0) return drawT();
+  $("transcript").insertAdjacentHTML("beforeend", segs.slice(base).map((g, k) => '<p class="seg" data-i="' + (base + k) + '">' + wordsHTML(g, base + k) + '<span class="uz">' + esc(g.uz) + "</span></p>").join(""));
+  markSaved();
+}
+/* translate all words of the current + next caption in ONE request, so a tap shows the meaning instantly */
+const pf = {};
+function prefetch(i) {
+  const g = segs[i]; if (!g || pf[i] || !token) return; pf[i] = 1;
+  const words = [...new Set(g.w.map((x) => norm(x.t)).filter((k) => k.length > 1))].slice(0, 40);
+  if (!words.length) return;
+  api("/api/translate-words", "POST", { sentence: g.text, words }).then((r) => {
+    for (const k of words) if (r.meanings && r.meanings[k] && !trc[k + "|" + g.text]) trc[k + "|" + g.text] = r.meanings[k];
+  }).catch(() => { delete pf[i]; });
+}
 function markSaved() {
   const set = new Set(cards.filter((c) => c.dir === 0).map((c) => c.front.toLowerCase()));
   document.querySelectorAll("#stage .w").forEach((el) => el.classList.toggle("saved", set.has(norm(el.textContent))));
@@ -605,7 +643,7 @@ function sync() {
     const old = tr.querySelector(".seg.act"); if (old) old.classList.remove("act");
     const el = i >= 0 ? tr.querySelector('.seg[data-i="' + i + '"]') : null;
     if (el) { el.classList.add("act"); tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 }); }
-    drawCap(i);
+    drawCap(i); if (i >= 0) { prefetch(i); prefetch(i + 1); }
   }
   if (i !== ai || j !== aj) {
     document.querySelectorAll("#stage .w.now").forEach((x) => x.classList.remove("now"));
@@ -656,7 +694,7 @@ function openTip(el) {
   const me2 = (tipS = { el, i, j, k, g, w, saved, t0: Date.now(), tr: null });
   const t = $("tip");
   (($("stage").classList.contains("fs")) ? $("stage") : document.body).appendChild(t);
-  t.innerHTML = '<div class="tw">' + esc(k) + '</div><input id="tm" type="text" autocomplete="off" placeholder="Translating…" value="' + esc(saved ? saved.back : "") + '">'
+  t.innerHTML = '<div class="tw">' + esc(k) + '</div><input id="tm" type="text" autocomplete="off" placeholder="Translating…" value="' + esc(saved ? saved.back : (trc[k + "|" + g.text] || "")) + '">'
     + '<div class="ta"><button class="say" id="tsp" aria-label="Pronounce">🔊</button><button class="btn' + (saved ? " done" : "") + '" id="tsv">' + (saved ? "✓ Saved" : "+ Save") + "</button>" + (saved ? '<button class="rm" id="trm" aria-label="Remove">🗑</button>' : "") + '</div><p class="te" id="te" hidden></p><i class="arrow"></i>';
   t.classList.add("open"); placeTip();
   $("tsp").onclick = () => say(k);
