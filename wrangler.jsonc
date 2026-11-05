@@ -1,5 +1,4 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
   "name": "thebestlearning",
   "main": "worker.js",
   "compatibility_date": "2025-06-01",
