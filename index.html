@@ -14,7 +14,7 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Roboto,system-
 body.land{overflow:hidden}
 [hidden]{display:none!important}
 button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
-input,select{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+input{font:inherit;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
 :focus-visible{outline:2px solid var(--a);outline-offset:2px}
 .btn{display:block;width:100%;padding:13px 18px;border-radius:12px;background:var(--grad);color:#fff;font-weight:600;text-align:center;transition:transform .12s,opacity .12s}
 .btn:active{transform:scale(.98)}.btn:disabled{opacity:.6;cursor:default}
@@ -91,6 +91,9 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 #stage{margin-top:6px;display:grid;gap:12px}
 #vwrap{position:relative;background:#000;border-radius:14px;overflow:hidden;aspect-ratio:16/9}
 #player,#ytbox,#ytbox iframe{width:100%;height:100%;display:block;border:0}
+#fsb{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:10px;background:rgba(0,0,0,.55);color:#fff;font-size:1.2rem;z-index:2}
+#cap{min-height:96px;padding:12px 14px}
+#cap .hint,#transcript .hint{color:var(--muted);margin:0}
 .en{display:block;line-height:1.9;font-size:1.2rem}
 .uz{display:block;color:var(--muted);font-size:.92rem;line-height:1.4;padding:0 4px}
 .uz:empty{display:none}
@@ -98,16 +101,21 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .w:hover{background:rgba(59,110,245,.14)}
 .w.saved{text-decoration:underline dotted var(--a);text-underline-offset:4px}
 .w.now{background:var(--mark);border-color:var(--a);color:var(--ink)}
-#transcript{position:relative;height:55vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
+#transcript{position:relative;height:36vh;overflow-y:auto;padding:12px 14px;scroll-behavior:smooth}
 .seg{margin:0 0 12px;opacity:.5;transition:opacity .2s}
 .seg.act{opacity:1}
 #transcript .en{font-size:1.02rem}
+#stage.fs{position:fixed;inset:0;z-index:60;margin:0;background:var(--bg);display:flex;flex-direction:column;gap:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+#stage.fs .left{display:contents}
+#stage.fs #vwrap{flex:0 0 42%;aspect-ratio:auto;border-radius:0}
+#stage.fs #cap{flex:0 0 auto;border-radius:0;border-width:1px 0}
+#stage.fs #transcript{flex:1;height:auto;border-radius:0;border-width:0}
 
 /* ---------- tooltip ---------- */
-#tip{position:fixed;z-index:80;width:280px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 34px rgba(0,0,0,.28);opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;transition:opacity .16s,transform .16s}
+#tip{position:fixed;z-index:80;width:260px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:0 12px 34px rgba(0,0,0,.28);opacity:0;transform:translateY(6px) scale(.96);pointer-events:none;transition:opacity .16s,transform .16s}
 #tip.open{opacity:1;transform:none;pointer-events:auto}
 #tip .tw{font-weight:700;font-size:1.1rem;margin-bottom:6px}
-#tip input,#tip select{padding:9px 10px;font-size:.9rem}
+#tip input{padding:9px 10px;font-size:.95rem}
 #tip .ta{display:flex;gap:8px;margin-top:8px}
 #tip .ta .btn{padding:9px}
 #tip .say{width:42px;flex:none;border-radius:12px;border:1px solid var(--line);font-size:1.1rem}
@@ -117,7 +125,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 #tip.below .arrow{bottom:auto;top:-7px;transform:translateX(-50%) rotate(225deg)}
 .btn.done{background:var(--ok)}
 
-/* ---------- my words & anki decks ---------- */
+/* ---------- my words ---------- */
 .wide{max-width:1150px;margin:0 auto}
 .empty{text-align:center;padding:48px 16px}
 .empty .big{font-size:4rem;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}
@@ -128,21 +136,22 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .chip{padding:7px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-size:.88rem}
 .chip.on{background:var(--grad);color:#fff;border-color:transparent}
-
-.anki-deck{margin-bottom:24px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 4px 18px rgba(20,33,61,.04)}
-.anki-deck-title{font-size:1.15rem;font-weight:700;margin:0 0 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:10px}
-.anki-deck-title span{font-size:.85rem;color:var(--muted);font-weight:400}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
-.fc-card{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative;text-align:center;transition:transform .15s}
-.fc-card:hover{transform:translateY(-2px)}
-.fc-front{font-size:1.2rem;font-weight:700;margin-bottom:6px;color:var(--ink);display:flex;align-items:center;justify-content:center;gap:6px}
-.fc-divider{height:1px;background:var(--line);margin:10px 0}
-.fc-back{font-size:1rem;color:var(--muted)}
-.fc-type{font-size:.72rem;padding:2px 8px;border-radius:99px;background:var(--a);color:#fff;display:inline-block;margin-bottom:8px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.fc{position:relative;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(20,33,61,.06);transition:transform .15s}
+.fc:hover{transform:translateY(-3px)}
+.clip{position:relative;aspect-ratio:16/9;background:#0b1226;overflow:hidden;display:grid;place-items:center;color:#fff}
+.clip img,.clip iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.clip.yt{cursor:pointer}
+.clip .play{position:relative;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center}
+.clip.none{background:var(--grad);font-size:2rem}
+.fb{padding:12px 14px 14px}
+.fw{font-size:1.25rem;font-weight:700;display:flex;align-items:center;gap:6px}
+.say2{font-size:1rem;padding:2px 6px;border-radius:8px}
+.fm{color:var(--muted);margin:2px 0 8px}
+.fs2{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--muted)}
 .bd{padding:2px 10px;border-radius:99px;font-weight:600;font-size:.75rem;color:#fff}
 .bd.new{background:#0ea5e9}.bd.learning{background:#f59e0b}.bd.mastered{background:var(--ok)}
-.del{position:absolute;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:rgba(0,0,0,.1);color:var(--muted);font-size:1rem;display:grid;place-items:center}
-.del:hover{background:var(--bad);color:#fff}
+.del{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:1.1rem;z-index:2}
 
 /* review */
 .rv .top{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:10px;padding-right:30px}
@@ -176,8 +185,46 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
   #v-videos .top2{max-width:620px}
   #stage{grid-template-columns:7fr 3fr;gap:16px;align-items:start}
   #transcript{height:calc(100dvh - var(--th) - 80px)}
+  #stage.fs{display:flex}
   #toast{bottom:28px}
 }
+
+/* ---------- custom player bar (replaces the native controls, so there is only ONE fullscreen button) ---------- */
+#bar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:22px 10px 8px;background:linear-gradient(0deg,rgba(0,0,0,.72),transparent);color:#fff;z-index:2}
+#player[hidden]~#bar{display:none}
+#bar button{width:34px;height:34px;flex:none;color:#fff;font-size:1rem}
+#bar input[type=range]{flex:1;min-width:0;padding:0;height:24px;border:0;background:none;accent-color:var(--a)}
+#tmx{font-size:.8rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- swipe between tabs ---------- */
+.view.sl{animation:sl .28s ease-out}
+.view.sr{animation:sr .28s ease-out}
+@keyframes sl{from{transform:translateX(44px);opacity:0}to{transform:none;opacity:1}}
+@keyframes sr{from{transform:translateX(-44px);opacity:0}to{transform:none;opacity:1}}
+
+/* ---------- Add screen (like Anki) ---------- */
+#addm{z-index:85}
+#addm .card{padding:0;overflow:hidden}
+.ah{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:700;font-size:1.05rem}
+.ah button{width:42px;height:42px;font-size:1.35rem;border-radius:10px}
+#addok{color:var(--ok);font-weight:800}
+.ab{padding:14px 16px 18px;display:grid;gap:12px}
+.lb{display:grid;gap:4px;font-size:.8rem;color:var(--muted)}
+.lb input,.lb select,select{font:inherit;font-size:1rem;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.ctx{margin:0;color:var(--muted);font-style:italic;font-size:.88rem}
+#adderr{color:var(--bad);font-size:.88rem;margin:0;min-height:1.2em}
+
+/* ---------- My words: decks ---------- */
+.dks{display:grid;gap:10px;max-width:620px}
+.dk{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);box-shadow:0 4px 18px rgba(20,33,61,.06)}
+.dk .dn{flex:1;min-width:0;font-weight:700;font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dk .dm{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.bd.due{background:var(--a)}
+.whead h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.back{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);font-size:1.2rem;flex:none}
+.fc .fw{padding-right:30px}
+.fc .fm{overflow-wrap:anywhere}
+.sep{border:0;border-top:1px solid var(--line);margin:10px 0}
 </style>
 </head>
 <body class="land">
@@ -235,8 +282,10 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
       <div id="stage" hidden>
         <div class="left">
           <div id="vwrap">
-            <video id="player" controls playsinline></video>
+            <video id="player" playsinline></video>
             <div id="ytbox" hidden></div>
+            <div id="bar"><button id="pp" aria-label="Play or pause">▶</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="tmx">0:00 / 0:00</span></div>
+            <button id="fsb" aria-label="Fullscreen with captions">⛶</button>
           </div>
         </div>
         <div class="card" id="transcript"></div>
@@ -264,12 +313,32 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 
 <div id="tip" role="dialog" aria-label="Word meaning"></div>
 <div class="modal" id="rvm" hidden><div class="card rv" id="rv"></div></div>
+<div class="modal" id="addm" hidden>
+  <form class="card" id="addf" novalidate>
+    <div class="ah"><button type="button" id="addx" aria-label="Back">←</button><span>Add</span><button type="submit" id="addok" aria-label="Save card">✓</button></div>
+    <div class="ab">
+      <label class="lb">Type
+        <select id="addType">
+          <option value="basic">Basic · English front, Uzbek back</option>
+          <option value="rev">Basic + reversed · also Uzbek front, English back</option>
+        </select>
+      </label>
+      <label class="lb">Deck <select id="addDeck"></select></label>
+      <input id="addDeckNew" type="text" maxlength="40" placeholder="New deck name (e.g. Songs)" autocomplete="off" hidden>
+      <label class="lb">Front <input id="addFront" type="text" maxlength="80" autocomplete="off"></label>
+      <label class="lb">Back <input id="addBack" type="text" maxlength="120" autocomplete="off"></label>
+      <p class="ctx" id="addCtx"></p>
+      <p id="adderr" role="alert"></p>
+    </div>
+  </form>
+</div>
 <div id="toast"></div>
 
 <script>
 (function () {
 "use strict";
 
+/* Put a link to your own 10-second loop here (mp4/webm). Leave empty to use the built-in animated demo. */
 const LANDING_VIDEO = "";
 
 const $ = (id) => document.getElementById(id);
@@ -281,9 +350,9 @@ const ls = {
   del: (k) => { try { localStorage.removeItem(k); } catch (e) {} },
 };
 
-let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, words = [];
+let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, decks = [], cards = [];
 let segs = [], ai = -1, aj = -1, kind = "file", yt = null, cur = null, tipS = null;
-const player = $("player"), trc = {};
+const player = $("player"), trc = {}, fcache = {};
 
 /* ================= API ================= */
 async function api(path, method, body) {
@@ -311,7 +380,7 @@ const DEMO = [["She", "looked", "really", "exhausted", "today."], ["Could", "you
 let dn = 0;
 setInterval(() => {
   if ($("landing").hidden || $("demo").hidden) return;
-  const s = DEMO[Math.floor(dn / 6) % 3], j = dn % 6;
+  const s = DEMO[Math.floor(dn / 6) % 3], j = dn % 6; // 3 sentences x 6 steps x ~0.55s = 10s loop
   $("dl").innerHTML = s.map((w, k) => "<span" + (k === j ? ' class="on"' : "") + ">" + esc(w) + "</span>").join(" ");
   dn++;
 }, 555);
@@ -357,15 +426,15 @@ $("af").onsubmit = async (e) => {
 
 async function enter(user) {
   me = user;
-  const [m, w] = await Promise.all([api("/api/me"), api("/api/words")]);
-  stats = m.stats; words = w.words;
+  const [m, d, c] = await Promise.all([api("/api/me"), api("/api/decks"), api("/api/cards")]);
+  stats = m.stats; decks = d.decks; cards = c.cards;
   document.body.classList.remove("land");
   $("landing").hidden = true; $("tlog").hidden = true; $("pill").hidden = false; $("app").hidden = false;
   paintProfile(); paintStats(); go("videos");
 }
 function signedOut() {
-  token = null; ls.del("tbl_token"); me = null; words = []; stats = { words: 0, videos: 0 };
-  resetStage(); closeTip(); $("rvm").hidden = true;
+  token = null; ls.del("tbl_token"); me = null; decks = []; cards = []; stats = { words: 0, videos: 0 };
+  resetStage(); closeTip(); closeAdd(); $("rvm").hidden = true;
   $("app").hidden = true; $("pill").hidden = true; $("tlog").hidden = false; $("landing").hidden = false;
   document.body.classList.add("land");
 }
@@ -404,7 +473,7 @@ function resetStage() {
   segs = []; ai = aj = -1; cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
-  $("stage").hidden = true; status("");
+  $("stage").hidden = true; exitFs(); status("");
 }
 function showStage() { $("stage").hidden = false; segs = []; drawT(); }
 async function loadYT(id) {
@@ -470,9 +539,19 @@ function wav(f) {
 }
 function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
 
+/* fullscreen: video on top, captions under it */
+function exitFs() { $("stage").classList.remove("fs"); $("fsb").textContent = "⛶"; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+$("fsb").onclick = async () => {
+  const st = $("stage");
+  if (st.classList.contains("fs")) return exitFs();
+  st.classList.add("fs"); $("fsb").textContent = "✕";
+  try { await st.requestFullscreen(); } catch (e) {}
+  closeTip();
+};
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) exitFs(); });
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeTip();
-  if (e.target.matches("input,textarea,select") || kind !== "file" || !player.src || $("app").hidden || !$("v-videos").classList.contains("cur")) return;
+  if (e.key === "Escape") { closeTip(); exitFs(); }
+  if (e.target.matches("input,textarea") || kind !== "file" || !player.src || $("app").hidden || !$("v-videos").classList.contains("cur")) return;
   if (e.code === "Space") { e.preventDefault(); player.paused ? player.play() : player.pause(); }
   if (e.code === "ArrowLeft") player.currentTime -= 5;
   if (e.code === "ArrowRight") player.currentTime += 5;
@@ -509,10 +588,11 @@ function setUz(g) {
 const wordsHTML = (g, i) => '<span class="en">' + g.w.map((x, j) => '<span class="w" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>";
 function drawT() {
   $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '">' + wordsHTML(g, i) + '<span class="uz">' + esc(g.uz) + "</span></p>").join("") : '<p class="hint">Captions will appear here…</p>';
-  ai = -1; aj = -1; markSaved(); sync();
+  ai = -1; aj = -1; drawCap(-1); markSaved(); sync();
 }
+function drawCap() { markSaved(); }
 function markSaved() {
-  const set = new Set(words.map((x) => x.word));
+  const set = new Set(cards.filter((c) => c.dir === 0).map((c) => c.front.toLowerCase()));
   document.querySelectorAll("#stage .w").forEach((el) => el.classList.toggle("saved", set.has(norm(el.textContent))));
 }
 function sync() {
@@ -525,6 +605,7 @@ function sync() {
     const old = tr.querySelector(".seg.act"); if (old) old.classList.remove("act");
     const el = i >= 0 ? tr.querySelector('.seg[data-i="' + i + '"]') : null;
     if (el) { el.classList.add("act"); tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 }); }
+    drawCap(i);
   }
   if (i !== ai || j !== aj) {
     document.querySelectorAll("#stage .w.now").forEach((x) => x.classList.remove("now"));
@@ -538,7 +619,25 @@ setInterval(() => {
   if (tipS && Date.now() - tipS.t0 > 900 && playing()) closeTip();
 }, 90);
 
-/* ================= tooltip: translation & saving ================= */
+/* ================= player bar (the only fullscreen button is the ⛶ in the corner) ================= */
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+let seeking = false;
+const toggle = () => { if (player.paused) player.play().catch(() => {}); else player.pause(); };
+$("pp").onclick = toggle;
+player.addEventListener("click", toggle);
+player.addEventListener("play", () => ($("pp").textContent = "❚❚"));
+player.addEventListener("pause", () => ($("pp").textContent = "▶"));
+player.addEventListener("loadedmetadata", () => { $("seek").value = 0; $("tmx").textContent = "0:00 / " + fmt(player.duration); });
+player.addEventListener("timeupdate", () => {
+  if (!seeking && player.duration) $("seek").value = Math.round((player.currentTime / player.duration) * 1000);
+  $("tmx").textContent = fmt(player.currentTime) + " / " + fmt(player.duration);
+});
+$("seek").addEventListener("pointerdown", () => (seeking = true));
+addEventListener("pointerup", () => (seeking = false));
+addEventListener("pointercancel", () => (seeking = false));
+$("seek").addEventListener("input", () => { if (player.duration) player.currentTime = ($("seek").value / 1000) * player.duration; });
+
+/* ================= tooltip: translation, pronunciation, + Save ================= */
 const say = (t) => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
 $("stage").addEventListener("click", (e) => {
   const el = e.target.closest(".w"); if (!el) return;
@@ -548,48 +647,30 @@ document.addEventListener("click", (e) => { if (tipS && !e.target.closest(".w,#t
 addEventListener("resize", () => placeTip());
 addEventListener("scroll", () => placeTip(), true);
 
+const savedCard = (k) => cards.find((c) => c.dir === 0 && c.front.toLowerCase() === k) || null;
+
 function openTip(el) {
   const i = +el.dataset.i, j = +el.dataset.j, g = segs[i]; if (!g) return;
   const w = g.w[j], k = norm(w.t); if (!k) return;
-  const saved = words.find((x) => x.word === k && x.sentence === g.text) || null;
-  tipS = { el, i, j, k, g, w, saved, t0: Date.now() };
+  const saved = savedCard(k);
+  const me2 = (tipS = { el, i, j, k, g, w, saved, t0: Date.now(), tr: null });
   const t = $("tip");
-  document.body.appendChild(t);
-
-  const decksList = Array.from(new Set(words.map((x) => x.deck || "Asosiy")));
-  if (!decksList.includes("Asosiy")) decksList.unshift("Asosiy");
-  const deckOptionsHTML = decksList.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("") + `<option value="__new__">+ Yangi bo'lim yaratish...</option>`;
-
-  t.innerHTML = '<div class="tw">' + esc(k) + '</div>'
-    + '<input id="tm" type="text" autocomplete="off" placeholder="Tarjimasi..." value="' + esc(saved ? saved.meaning : "") + '" style="margin-bottom:8px;">'
-    + '<div style="margin-bottom:8px;"><select id="tdeck_select" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:.9rem;">' + deckOptionsHTML + '</select>'
-    + '<input id="tdeck_new" type="text" placeholder="Yangi bo\'lim nomi..." style="display:none;margin-top:6px;padding:8px 10px;font-size:.9rem;"></div>'
-    + '<select id="ttype" style="width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:.9rem;margin-bottom:10px;">'
-    + '<option value="1"' + (saved && saved.card_type === "1" ? " selected" : "") + '>1-tur: Oldi Inglizcha / Orqasi O\'zbekcha</option>'
-    + '<option value="2"' + (saved && saved.card_type === "2" ? " selected" : "") + '>2-tur: Oldi ham, orqasi ham O\'zbekcha</option>'
-    + '</select>'
+  (($("stage").classList.contains("fs")) ? $("stage") : document.body).appendChild(t);
+  t.innerHTML = '<div class="tw">' + esc(k) + '</div><input id="tm" type="text" autocomplete="off" placeholder="Translating…" value="' + esc(saved ? saved.back : "") + '">'
     + '<div class="ta"><button class="say" id="tsp" aria-label="Pronounce">🔊</button><button class="btn' + (saved ? " done" : "") + '" id="tsv">' + (saved ? "✓ Saved" : "+ Save") + "</button>" + (saved ? '<button class="rm" id="trm" aria-label="Remove">🗑</button>' : "") + '</div><p class="te" id="te" hidden></p><i class="arrow"></i>';
-
   t.classList.add("open"); placeTip();
-
-  const sel = $("tdeck_select"), inpNew = $("tdeck_new");
-  if (sel && inpNew) {
-    if (saved && saved.deck) sel.value = saved.deck;
-    sel.onchange = () => { inpNew.style.display = sel.value === "__new__" ? "block" : "none"; if (sel.value === "__new__") inpNew.focus(); };
-  }
-
   $("tsp").onclick = () => say(k);
-  $("tsv").onclick = saveTip;
+  $("tsv").onclick = () => { if (!me2.saved) openAdd(); };
   if (saved) $("trm").onclick = removeTip;
   say(k);
   if (saved) return;
   const ck = k + "|" + g.text;
-  (async () => {
-    try {
-      if (!trc[ck]) trc[ck] = (await api("/api/translate", "POST", { word: k, sentence: g.text })).meaning;
-      if (tipS && tipS.k === k && tipS.g === g && !$("tm").value) $("tm").value = trc[ck];
-    } catch (err) { if ($("tm")) $("tm").placeholder = "Type the meaning"; }
+  me2.tr = (async () => {
+    if (!trc[ck]) trc[ck] = (await api("/api/translate", "POST", { word: k, sentence: g.text })).meaning;
+    return trc[ck];
   })();
+  me2.tr.then((m) => { if (tipS === me2 && $("tm") && !$("tm").value) $("tm").value = m; })
+    .catch((err) => { if (tipS === me2 && $("tm")) { $("tm").placeholder = "Type the meaning"; tipErr(err.message); } });
 }
 function placeTip() {
   if (!tipS) return;
@@ -607,101 +688,139 @@ function placeTip() {
   t.classList.toggle("below", below);
 }
 function closeTip() { tipS = null; const t = $("tip"); t.classList.remove("open"); try { speechSynthesis.cancel(); } catch (e) {} }
-function tipErr(m) { const e = $("te"); if (e) { e.textContent = m; e.hidden = false; } }
+function tipErr(m) { const e = $("te"); if (e) { e.textContent = m; e.hidden = false; placeTip(); } }
 
-async function saveTip() {
-  const s = tipS; if (!s || s.saved) return;
-  const m = $("tm").value.trim();
-  if (!m) { $("tm").focus(); return tipErr("Type or wait for the meaning first."); }
-  let selectedDeck = $("tdeck_select") ? $("tdeck_select").value : "Asosiy";
-  if (selectedDeck === "__new__") selectedDeck = ($("tdeck_new") ? $("tdeck_new").value.trim() : "") || "Asosiy";
-  const selectedType = $("ttype") ? $("ttype").value : "1";
-
-  const b = $("tsv"); b.disabled = true; b.textContent = "Saving…";
-  const cs = Math.max(0, s.w.s - 1.5), ce = cs + 4, c = cur || { kind: "file", key: "", yt: null };
-  try {
-    const j = await api("/api/words", "POST", { word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, vkey: c.key, yt_id: c.yt, cs: +cs.toFixed(2), ce: +ce.toFixed(2), deck: selectedDeck, card_type: selectedType });
-    const rec = { id: j.id, word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, yt_id: c.yt, cs, ce, reps: 0, ease: 2.5, ivl: 0, reviewed: 0, due: Date.now(), created: Date.now(), state: "new", deck: selectedDeck, card_type: selectedType };
-    const old = words.findIndex((x) => x.id === rec.id);
-    if (old >= 0) words[old] = Object.assign(words[old], { meaning: m, deck: selectedDeck, card_type: selectedType }); else words.unshift(rec);
-    stats = j.stats; paintStats(); bump(); markSaved();
-    s.saved = words.find((x) => x.id === j.id);
-    if (tipS === s) { b.disabled = false; b.classList.add("done"); b.textContent = "✓ Saved"; }
-  } catch (err) { b.disabled = false; b.textContent = "+ Save"; tipErr(err.message); }
-}
 async function removeTip() {
   const s = tipS; if (!s || !s.saved) return;
   try {
-    const j = await api("/api/words/" + s.saved.id, "DELETE");
-    words = words.filter((x) => x.id !== s.saved.id); stats = j.stats; paintStats(); markSaved(); closeTip();
+    const j = await api("/api/cards/" + s.saved.id, "DELETE");
+    cards = cards.filter((c) => c.nid !== s.saved.nid && c.id !== s.saved.id);
+    stats = j.stats; paintStats(); markSaved(); closeTip();
   } catch (err) { tipErr(err.message); }
 }
 
-/* ================= My words: Anki style decks & cards ================= */
-let filter = "all";
-const dueText = (w) => { const d = w.due - Date.now(); if (d <= 0) return "Due now"; const h = d / 36e5; return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d"; };
-const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
-
-function cardHTML(w) {
-  const frontText = w.card_type === "2" ? esc(w.meaning) : esc(w.word);
-  const backText = esc(w.meaning);
-  const typeLabel = w.card_type === "2" ? "2-tur (O'zbekcha)" : "1-tur (Inglizcha)";
-  return '<article class="fc-card" data-id="' + w.id + '">'
-    + '<button class="del" data-id="' + w.id + '" aria-label="Delete">×</button>'
-    + '<span class="fc-type">' + typeLabel + '</span>'
-    + '<div class="fc-front">' + frontText + ' <button class="say2" data-w="' + esc(w.word) + '" aria-label="Pronounce">🔊</button></div>'
-    + '<div class="fc-divider"></div>'
-    + '<div class="fc-back">' + backText + '</div>'
-    + '<div class="fs2" style="margin-top:10px;"><span class="bd ' + w.state + '">' + STATE[w.state] + '</span><span>' + dueText(w) + '</span></div>'
-    + '</article>';
+/* ================= Add screen (like Anki): Type, Deck, Front, Back ================= */
+let addCtx = null;
+const deckName = (id) => { const d = decks.find((x) => x.id === id); return d ? d.name : ""; };
+function fillDecks(sel) {
+  const s = $("addDeck");
+  s.innerHTML = decks.map((d) => '<option value="' + d.id + '">' + esc(d.name) + "</option>").join("") + '<option value="__new">＋ New deck…</option>';
+  s.value = decks.some((d) => d.id === sel) ? String(sel) : decks.length ? String(decks[0].id) : "__new";
+  deckSel();
 }
+function deckSel() { $("addDeckNew").hidden = $("addDeck").value !== "__new"; }
+$("addDeck").onchange = () => { deckSel(); if (!$("addDeckNew").hidden) $("addDeckNew").focus(); };
+function openAdd() {
+  const s = tipS; if (!s || s.saved) return;
+  const back = ($("tm") && $("tm").value.trim()) || "", ctx = (addCtx = { k: s.k, sentence: s.g.text }), pending = s.tr;
+  closeTip();
+  const m = $("addm");
+  ($("stage").classList.contains("fs") ? $("stage") : document.body).appendChild(m);
+  $("addType").value = ls.get("tbl_type") === "rev" ? "rev" : "basic";
+  fillDecks(+ls.get("tbl_deck") || 0);
+  $("addFront").value = s.k; $("addBack").value = back; $("addBack").placeholder = back ? "" : "Translating…";
+  $("addCtx").textContent = "“" + s.g.text + "”"; $("adderr").textContent = "";
+  m.hidden = false;
+  if (!back && pending) pending.then((x) => { if (addCtx === ctx && !$("addBack").value) { $("addBack").value = x; $("addBack").placeholder = ""; } })
+    .catch(() => { if (addCtx === ctx) $("addBack").placeholder = "Type the meaning"; });
+  if (!$("addDeckNew").hidden) setTimeout(() => $("addDeckNew").focus(), 80);
+}
+function closeAdd() { addCtx = null; $("addm").hidden = true; }
+$("addx").onclick = closeAdd;
+$("addm").addEventListener("mousedown", (e) => { if (e.target === $("addm")) closeAdd(); });
+$("addm").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeAdd(); });
+$("addf").onsubmit = async (e) => {
+  e.preventDefault();
+  const er = (t) => ($("adderr").textContent = t);
+  const front = $("addFront").value.trim(), back = $("addBack").value.trim(), type = $("addType").value, isNew = $("addDeck").value === "__new", newName = $("addDeckNew").value.trim();
+  er("");
+  if (!front) return er("Front is empty.");
+  if (!back) return er("Back is empty. Type the meaning or wait for the translation.");
+  if (isNew && !newName) { $("addDeckNew").focus(); return er("Give the new deck a name."); }
+  const b = $("addok"); b.disabled = true;
+  try {
+    let deckId = +$("addDeck").value;
+    if (isNew) {
+      const d = (await api("/api/decks", "POST", { name: newName })).deck;
+      decks = decks.filter((x) => x.id !== d.id).concat(d); deckId = d.id;
+    }
+    const j = await api("/api/cards", "POST", { deck_id: deckId, type, front, back, sentence: addCtx ? addCtx.sentence : "" });
+    cards = (await api("/api/cards")).cards; stats = j.stats;
+    ls.set("tbl_type", type); ls.set("tbl_deck", String(deckId));
+    paintStats(); bump(); markSaved(); closeAdd();
+    toast("Saved to “" + deckName(deckId) + "”");
+  } catch (err) { er(err.message); }
+  finally { b.disabled = false; }
+};
 
+/* ================= My words: decks -> flashcards ================= */
+let openDeck = null, filter = "all";
+const isDue = (c) => c.due <= Date.now();
+const dueText = (c) => { const d = c.due - Date.now(); if (d <= 0) return "Due now"; const h = d / 36e5; return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d"; };
+const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
+const enOf = (c) => (c.dir === 0 ? c.front : c.back);
+function cardHTML(c) {
+  return '<article class="fc"><button class="del" data-id="' + c.id + '" aria-label="Delete">×</button><div class="fb"><div class="fw">' + esc(c.front)
+    + '<button class="say2" data-w="' + esc(enOf(c)) + '" aria-label="Pronounce">🔊</button></div><div class="fm">' + esc(c.back)
+    + '</div><div class="fs2"><span class="bd ' + c.state + '">' + STATE[c.state] + "</span><span>" + (c.dir ? "UZ → EN · " : "EN → UZ · ") + dueText(c) + "</span></div></div></article>";
+}
 function renderWords() {
   const root = $("wbody");
-  if (!words.length) {
+  if (!decks.length && !cards.length) {
     root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption and press “+ Save”. It will show up here as a flashcard.</p><button class="btn" id="egov">Go to Videos and save your first word</button></div>';
     return;
   }
-  const now = Date.now(), cnt = { all: words.length, due: 0, new: 0, learning: 0, mastered: 0 };
-  words.forEach((w) => { cnt[w.state]++; if (w.due <= now) cnt.due++; });
-  const list = words.filter((w) => filter === "all" || (filter === "due" ? w.due <= now : w.state === filter));
-  const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " " + cnt[k] + "</button>";
-
-  const decks = {};
-  list.forEach((w) => {
-    const d = w.deck || "Asosiy";
-    if (!decks[d]) decks[d] = [];
-    decks[d].push(w);
-  });
-
-  let decksHTML = "";
-  for (const d in decks) {
-    decksHTML += '<div class="anki-deck">'
-      + '<div class="anki-deck-title">📁 ' + esc(d) + ' <span>(' + decks[d].length + ' ta so\'z)</span></div>'
-      + '<div class="grid">' + decks[d].map(cardHTML).join("") + '</div>'
-      + '</div>';
+  if (openDeck && !decks.some((d) => d.id === openDeck)) openDeck = null;
+  const now = Date.now();
+  if (!openDeck) {
+    const due = cards.filter(isDue).length;
+    root.innerHTML = '<div class="whead"><h2>' + stats.words + ' Words saved</h2><button class="btn sm" id="rvs"' + (due ? "" : " disabled") + ">" + (due ? "Review " + due + " due" : "Nothing due") + "</button></div>"
+      + '<div class="dks">' + decks.map((d) => {
+        const cs = cards.filter((c) => c.deck === d.id), n = cs.filter((c) => c.dir === 0).length, dd = cs.filter(isDue).length;
+        return '<button class="dk" data-d="' + d.id + '"><span class="dn">' + esc(d.name) + '</span><span class="dm">' + n + " word" + (n === 1 ? "" : "s") + "</span>" + (dd ? '<span class="bd due">' + dd + " due</span>" : "") + "</button>";
+      }).join("") + "</div>";
+    return;
   }
-
-  root.innerHTML = '<div class="whead"><h2>' + words.length + ' Words saved</h2><button class="btn sm" id="rvs"' + (cnt.due ? "" : " disabled") + '>' + (cnt.due ? "Review " + cnt.due + " due" : "Nothing due") + '</button></div>'
-    + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + '</div>'
-    + (decksHTML || '<p class="sub">No words here yet.</p>');
+  const d = decks.find((x) => x.id === openDeck), all = cards.filter((c) => c.deck === d.id);
+  const cnt = { all: all.length, due: 0, new: 0, learning: 0, mastered: 0 };
+  all.forEach((c) => { cnt[c.state]++; if (c.due <= now) cnt.due++; });
+  const list = all.filter((c) => filter === "all" || (filter === "due" ? c.due <= now : c.state === filter));
+  const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " " + cnt[k] + "</button>";
+  $("wbody").innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn sm" id="rvs"' + (cnt.due ? "" : " disabled") + ">" + (cnt.due ? "Study " + cnt.due + " due" : "Nothing due") + "</button></div>"
+    + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + "</div>"
+    + '<div class="grid">' + (list.length ? list.map(cardHTML).join("") : '<p class="sub">No cards here yet.</p>') + "</div>"
+    + '<button class="btn alt sm" id="ddel" style="margin-top:18px">Delete this deck</button>';
 }
-
 $("wbody").addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("#egov")) return go("videos");
+  const dk = t.closest(".dk"); if (dk) { openDeck = +dk.dataset.d; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
+  if (t.closest("#dback")) { openDeck = null; return renderWords(); }
   const ch = t.closest(".chip"); if (ch) { filter = ch.dataset.f; return renderWords(); }
-  if (t.closest("#rvs")) return startReview();
+  if (t.closest("#rvs")) return startReview(openDeck);
   const sy = t.closest(".say2"); if (sy) return say(sy.dataset.w);
   const d = t.closest(".del");
   if (d) {
-    try { const j = await api("/api/words/" + d.dataset.id, "DELETE"); words = words.filter((x) => x.id !== +d.dataset.id); stats = j.stats; paintStats(); renderWords(); markSaved(); }
-    catch (err) { toast(err.message); }
+    const id = +d.dataset.id, c = cards.find((x) => x.id === id);
+    try {
+      const j = await api("/api/cards/" + id, "DELETE");
+      cards = c && c.dir === 0 ? cards.filter((x) => x.nid !== c.nid && x.id !== c.id) : cards.filter((x) => x.id !== id);
+      stats = j.stats; paintStats(); renderWords(); markSaved();
+    } catch (err) { toast(err.message); }
     return;
+  }
+  if (t.closest("#ddel")) {
+    if (!confirm("Delete this deck and all its cards?")) return;
+    try {
+      const j = await api("/api/decks/" + openDeck, "DELETE");
+      cards = cards.filter((c) => c.deck !== openDeck); decks = decks.filter((x) => x.id !== openDeck);
+      openDeck = null; stats = j.stats; paintStats(); renderWords(); markSaved();
+    } catch (err) { toast(err.message); }
   }
 });
 
 /* ================= SRS review ================= */
+// Same formula as the server (grade 0 = Again, 1 = Good, 2 = Easy)
 function sched(w, g) {
   let reps = w.reps, ease = w.ease, ivl = w.ivl;
   if (g === 0) return { ivl: 0, label: "10 min" };
@@ -710,44 +829,70 @@ function sched(w, g) {
   else ivl = Math.max(ivl + 1, Math.round(ivl * ease * (g === 2 ? 1.3 : 1)));
   return { ivl, label: ivl + " d" };
 }
-let rq = [], rtotal = 0, rc = null, shown = false;
-function startReview() {
+let rq = [], rtotal = 0, rdone = 0, rc = null, shown = false;
+function startReview(deckId) {
   const now = Date.now();
-  rq = words.filter((w) => w.due <= now).sort((a, b) => a.due - b.due);
+  rq = cards.filter((c) => c.due <= now && (!deckId || c.deck === deckId)).sort((a, b) => a.due - b.due);
   if (!rq.length) return toast("Nothing to review right now.");
-  rtotal = rq.length; $("rvm").hidden = false; nextCard();
+  rtotal = rq.length; rdone = 0; $("rvm").hidden = false; nextCard();
 }
 function nextCard() { if (!rq.length) return finishReview(); rc = rq[0]; shown = false; drawReview(); }
 function drawReview() {
-  const w = rc, r = $("rv");
-  const frontText = w.card_type === "2" ? esc(w.meaning) : esc(w.word);
-  const backText = esc(w.meaning);
-  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>Review (' + esc(w.deck || "Asosiy") + ')</span><span>' + (rtotal - rq.length + 1) + " / " + rtotal + "</span></div>"
-    + '<div class="rw" style="justify-content:center;">' + frontText + '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button></div><p class="rs">“' + esc(w.sentence) + "”</p>"
-    + (shown ? '<p class="rm">' + backText + '</p><div class="gr"><button class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button><button data-g="1">Good<small>' + sched(w, 1).label + '</small></button><button class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
+  const w = rc, r = $("rv"), sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
+  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + "</span><span>" + Math.min(rdone + 1, rtotal) + " / " + rtotal + "</span></div>"
+    + '<div class="rw">' + esc(w.front) + (w.dir === 0 ? sp : "") + "</div>"
+    + (shown
+      ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "")
+        + '<div class="gr"><button class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button><button data-g="1">Good<small>' + sched(w, 1).label + '</small></button><button class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
       : '<button class="btn" id="rvshow">Show answer</button>');
 }
 function finishReview() {
-  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">Great work. Come back when more words are due.</p><button class="btn" id="rvx2">Done</button></div>';
+  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">Great work. Come back when more cards are due.</p><button class="btn" id="rvx2">Done</button></div>';
 }
 function closeReview() { $("rvm").hidden = true; renderWords(); }
 $("rv").addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
-  if (t.closest("#rvsay")) return say(rc.word);
+  if (t.closest("#rvsay")) return say(enOf(rc));
   if (t.closest("#rvshow")) { shown = true; return drawReview(); }
   const g = t.closest("[data-g]");
   if (g && rc) {
     const grade = +g.dataset.g, cardNow = rc; g.disabled = true;
     try {
-      const j = await api("/api/words/" + cardNow.id + "/review", "POST", { grade });
-      const k = words.findIndex((x) => x.id === cardNow.id); if (k >= 0) words[k] = Object.assign(words[k], j.word);
-      rq.shift(); if (grade === 0) rq.push(words[k]);
+      const j = await api("/api/cards/" + cardNow.id + "/review", "POST", { grade });
+      const k = cards.findIndex((x) => x.id === cardNow.id); if (k >= 0) cards[k] = Object.assign(cards[k], j.card);
+      rq.shift(); if (grade === 0 && k >= 0) rq.push(cards[k]); else rdone++;
       nextCard();
     } catch (err) { g.disabled = false; toast(err.message); }
   }
 });
 $("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
+
+/* ================= swipe left / right between Videos, My words and Profile (like Telegram) ================= */
+const TABS = ["videos", "words", "profile"];
+const curTab = () => { const v = document.querySelector(".view.cur"); return v ? v.id.slice(2) : "videos"; };
+function nav(v) {
+  const from = TABS.indexOf(curTab()), to = TABS.indexOf(v);
+  go(v);
+  if (from === to) return;
+  const el = $("v-" + v); el.classList.remove("sl", "sr"); void el.offsetWidth; el.classList.add(to > from ? "sl" : "sr");
+}
+document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => nav(b.dataset.v)));
+$("pill").onclick = () => nav("words");
+let sw = null;
+document.addEventListener("touchstart", (e) => {
+  const p = e.touches[0];
+  if ($("app").hidden || e.touches.length !== 1 || e.target.closest("input,select,textarea,#bar,#tip,#stage.fs") || document.querySelector(".modal:not([hidden])") || p.clientX < 24 || p.clientX > innerWidth - 24) { sw = null; return; }
+  sw = { x: p.clientX, y: p.clientY, t: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", (e) => {
+  if (!sw) return;
+  const p = e.changedTouches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y, s0 = sw; sw = null;
+  if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - s0.t > 700) return;
+  const n = TABS.indexOf(curTab()) + (dx < 0 ? 1 : -1);
+  if (n >= 0 && n < TABS.length) nav(TABS[n]);
+}, { passive: true });
+document.addEventListener("touchcancel", () => { sw = null; }, { passive: true });
 
 /* ================= boot ================= */
 (async function boot() {
