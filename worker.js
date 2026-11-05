@@ -181,21 +181,22 @@ async function saveNote(env, uid, b) {
 
 /* ---------- AI helpers ---------- */
 async function gemini(env, system, user, max = 1000) {
-  let err = "AI error";
+  let err = "AI error", st = 0;
   for (const model of ["gemini-flash-latest", "gemini-2.5-flash"]) {
-    const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ parts: [{ text: user }] }],
-        generationConfig: { maxOutputTokens: Math.max(max, 2000) },
-      }),
-    });
-    const j = await r.json();
-    if (r.ok) return j.candidates[0].content.parts[0].text.trim();
-    err = (j.error && j.error.message) || "AI error " + r.status;
-    if (r.status !== 404) break;
+    for (const noThink of [true, false]) {
+      const cfg = { maxOutputTokens: Math.max(max, 2000) };
+      if (noThink) cfg.thinkingConfig = { thinkingBudget: 0 };
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: cfg }),
+      });
+      const j = await r.json(); st = r.status;
+      if (r.ok) return j.candidates[0].content.parts[0].text.trim();
+      err = (j.error && j.error.message) || "AI error " + r.status;
+      if (st !== 400) break;
+    }
+    if (st !== 404) break;
   }
   throw new Error(err);
 }
@@ -221,31 +222,56 @@ async function translateWord(env, word, sentence) {
 }
 
 // Existing English captions of a YouTube video (works only when the video has captions)
+const YT_CLIENTS = [
+  { name: "ANDROID", ver: "20.10.38", id: 3, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", extra: { androidSdkVersion: 34 } },
+  { name: "IOS", ver: "20.10.4", id: 5, ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", extra: { deviceModel: "iPhone16,2" } },
+  { name: "WEB", ver: "2.20250312.04.00", id: 1, ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36", extra: {} },
+];
 async function ytTracks(id) {
   let reason = "blocked or no captions";
+  for (const c of YT_CLIENTS) {
+    try {
+      const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+        method: "POST",
+        headers: { "content-type": "application/json", "User-Agent": c.ua, "X-YouTube-Client-Name": String(c.id), "X-YouTube-Client-Version": c.ver },
+        body: JSON.stringify({ context: { client: Object.assign({ clientName: c.name, clientVersion: c.ver, hl: "en", gl: "US" }, c.extra) }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
+      });
+      const j = await r.json();
+      const t = j && j.captions && j.captions.playerCaptionsTracklistRenderer && j.captions.playerCaptionsTracklistRenderer.captionTracks;
+      if (t && t.length) return t;
+      reason = (j && j.playabilityStatus && (j.playabilityStatus.reason || j.playabilityStatus.status)) || "video has no captions";
+    } catch (e) {}
+  }
   try {
-    const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
-      method: "POST",
-      headers: { "content-type": "application/json", "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", "X-YouTube-Client-Name": "3", "X-YouTube-Client-Version": "20.10.38" },
-      body: JSON.stringify({ context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en", gl: "US" } }, videoId: id }),
-    });
-    const j = await r.json();
-    const t = j && j.captions && j.captions.playerCaptionsTracklistRenderer && j.captions.playerCaptionsTracklistRenderer.captionTracks;
-    if (t && t.length) return t;
-    reason = (j && j.playabilityStatus && (j.playabilityStatus.reason || j.playabilityStatus.status)) || "video has no captions";
-  } catch (e) {}
-  try {
-    const page = await (await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36" } })).text();
+    const page = await (await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": YT_CLIENTS[2].ua } })).text();
     const m = page.match(/"captionTracks":(\[.*?\]),"(?:audioTracks|translationLanguages|defaultAudioTrackIndex)"/);
     if (m) return JSON.parse(m[1]);
   } catch (e) {}
   throw new Error(reason);
 }
+// Optional fallback (needs secret SUPADATA_API_KEY): works even when YouTube blocks Cloudflare IPs
+async function supaCaptions(env, id) {
+  const r = await fetch("https://api.supadata.ai/v1/youtube/transcript?lang=en&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id), { headers: { "x-api-key": env.SUPADATA_API_KEY } });
+  const j = await r.json();
+  if (!r.ok || !Array.isArray(j.content)) throw new Error((j && j.message) || "transcript service " + r.status);
+  const out = []; let cur = null;
+  for (const it of j.content) {
+    const text = String(it.text || "").replace(/\s+/g, " ").trim(); if (!text) continue;
+    const start = (it.offset || 0) / 1000, end = start + (it.duration || 2000) / 1000;
+    if (!cur) cur = { start, end, text }; else { cur.text += " " + text; cur.end = end; }
+    if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  if (!out.length) throw new Error("empty transcript");
+  return out;
+}
 async function ytCaptions(id) {
   const tracks = await ytTracks(id);
   const t = tracks.find((x) => (x.languageCode || "").startsWith("en") && x.kind !== "asr") || tracks.find((x) => (x.languageCode || "").startsWith("en"));
   if (!t) throw new Error("no English captions");
-  const j = await (await fetch(t.baseUrl + "&fmt=json3")).json();
+  const txt = await (await fetch(t.baseUrl + "&fmt=json3")).text();
+  if (!txt) throw new Error("caption file blocked");
+  const j = JSON.parse(txt);
   const out = [];
   let cur = null;
   for (const ev of j.events || []) {
@@ -351,13 +377,24 @@ export default {
 
       if (p === "/api/yt" && m === "POST") {
         if (!/^[A-Za-z0-9_-]{11}$/.test(body.id || "")) throw new HttpError("Bad video id");
-        try { return json({ segments: await ytCaptions(body.id) }); }
+        try { return json({ segments: await ytCaptions(body.id).catch(async (e) => { if (!env.SUPADATA_API_KEY) throw e; return await supaCaptions(env, body.id); }) }); }
         catch (e) { throw new HttpError("No captions: " + String(e.message).slice(0, 80), 422); }
       }
 
       if (p === "/api/translate" && m === "POST") {
         const word = String(body.word || "").slice(0, 60), sentence = String(body.sentence || "").slice(0, 400);
         return json({ meaning: await translateWord(env, word, sentence) });
+      }
+
+      if (p === "/api/translate-words" && m === "POST") {
+        const sentence = String(body.sentence || "").slice(0, 400);
+        const words = (Array.isArray(body.words) ? body.words : []).slice(0, 40).map((x) => String(x).slice(0, 40));
+        if (!words.length) return json({ meanings: {} });
+        const out = await gemini(env, "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a sentence and words from it, reply with ONLY a JSON object mapping each word to its Uzbek meaning as used in that sentence (1 to 4 words each). No markdown.", "Sentence: " + sentence + "\nWords: " + JSON.stringify(words), 1500);
+        let o = {}; try { o = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch (e) {}
+        const meanings = {};
+        for (const x of words) if (typeof o[x] === "string" && o[x].trim()) meanings[x] = o[x].trim().slice(0, 60);
+        return json({ meanings });
       }
 
       if (p === "/api/translate-lines" && m === "POST") {
