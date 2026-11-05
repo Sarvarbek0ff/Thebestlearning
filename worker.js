@@ -3,7 +3,7 @@ import html from "./index.html";
 /* =====================================================================
    TheBestLearning – Cloudflare Worker
    - Accounts: email + password (PBKDF2) and sessions stored in D1
-   - Data: users, sessions, videos, words (with SRS, deck, card_type fields) in D1
+   - Data: users, sessions, videos, words (with SRS fields) in D1
    - AI: Whisper (Workers AI) for transcription, Gemini for Uzbek meaning
    ===================================================================== */
 
@@ -28,7 +28,7 @@ async function hashPw(pw, salt) {
   return hex(bits);
 }
 
-/* ---------- database schema ---------- */
+/* ---------- database: tables are created automatically on first request ---------- */
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,30 +50,29 @@ const SCHEMA = [
     title TEXT,
     created INTEGER NOT NULL,
     UNIQUE(user_id, vkey))`,
-  `CREATE TABLE IF NOT EXISTS words (
+  `CREATE TABLE IF NOT EXISTS decks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
-    word TEXT NOT NULL,
-    meaning TEXT NOT NULL,
-    sentence TEXT NOT NULL,
-    kind TEXT NOT NULL DEFAULT 'file',
-    vkey TEXT,
-    yt_id TEXT,
-    clip_start REAL NOT NULL DEFAULT 0,
-    clip_end REAL NOT NULL DEFAULT 4,
-    frames TEXT,
+    name TEXT NOT NULL,
+    created INTEGER NOT NULL,
+    UNIQUE(user_id, name))`,
+  `CREATE TABLE IF NOT EXISTS cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    deck_id INTEGER NOT NULL,
+    nid INTEGER NOT NULL DEFAULT 0,
+    dir INTEGER NOT NULL DEFAULT 0,
+    front TEXT NOT NULL,
+    back TEXT NOT NULL,
+    sentence TEXT,
     reps INTEGER NOT NULL DEFAULT 0,
     ease REAL NOT NULL DEFAULT 2.5,
     ivl INTEGER NOT NULL DEFAULT 0,
     reviewed INTEGER NOT NULL DEFAULT 0,
     due INTEGER NOT NULL,
-    created INTEGER NOT NULL,
-    deck TEXT DEFAULT 'Asosiy',
-    card_type TEXT DEFAULT '1',
-    UNIQUE(user_id, word, sentence))`,
-  `CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id, created)`,
+    created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_cards_user ON cards(user_id, deck_id)`,
 ];
-
 let ready = null;
 function init(env) {
   if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
@@ -113,32 +112,29 @@ async function register(env, b) {
   }
   return { token: await newSession(env, id), user: { id, name, email } };
 }
-
 async function login(env, b) {
   const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
   if (!EMAIL.test(email) || !pw) throw new HttpError("Enter your email and password.");
   const u = await env.DB.prepare("SELECT id,name,email,salt,hash FROM users WHERE email = ?1").bind(email).first();
   const bad = new HttpError("Wrong email or password.", 401);
-  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; }
+  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; } // same timing for unknown emails
   if (!same(await hashPw(pw, u.salt), u.hash)) throw bad;
   await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
   return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
 }
 
-/* ---------- words, videos, SRS ---------- */
+/* ---------- decks, cards, SRS ---------- */
 const stats = async (env, uid) =>
-  (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM words WHERE user_id=?1) AS words, (SELECT COUNT(*) FROM videos WHERE user_id=?1) AS videos").bind(uid).first()) || { words: 0, videos: 0 };
+  (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM cards WHERE user_id=?1 AND dir=0) AS words, (SELECT COUNT(*) FROM videos WHERE user_id=?1) AS videos").bind(uid).first()) || { words: 0, videos: 0 };
 
 const stateOf = (r) => (!r.reviewed ? "new" : r.ivl >= 21 ? "mastered" : "learning");
-const outWord = (r) => ({
-  id: r.id, word: r.word, meaning: r.meaning, sentence: r.sentence, kind: r.kind, yt_id: r.yt_id,
-  cs: r.clip_start, ce: r.clip_end, has_frames: !!r.has_frames,
+const CARD_COLS = "id,deck_id,nid,dir,front,back,sentence,reps,ease,ivl,reviewed,due,created";
+const outCard = (r) => ({
+  id: r.id, deck: r.deck_id, nid: r.nid, dir: r.dir, front: r.front, back: r.back, sentence: r.sentence || "",
   reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created, state: stateOf(r),
-  deck: r.deck || "Asosiy", card_type: r.card_type || "1"
 });
 
-const WORD_COLS = "id,word,meaning,sentence,kind,yt_id,clip_start,clip_end,(frames IS NOT NULL) AS has_frames,reps,ease,ivl,reviewed,due,created,deck,card_type";
-
+// grade: 0 = Again, 1 = Good, 2 = Easy  (same formula is used in the browser for the button labels)
 function sched(w, g) {
   let { reps, ease, ivl } = w;
   const now = Date.now();
@@ -150,25 +146,37 @@ function sched(w, g) {
   return { reps: reps + 1, ease: Math.min(3, ease), ivl, due: now + ivl * DAY };
 }
 
-async function saveWord(env, uid, b) {
-  const word = clean(b.word, 60).toLowerCase(), meaning = clean(b.meaning, 120), sentence = clean(b.sentence, 400);
-  if (!word || !meaning || !sentence) throw new HttpError("Word, meaning and sentence are required.");
-  const kind = b.kind === "yt" ? "yt" : "file";
-  const yt = kind === "yt" && /^[A-Za-z0-9_-]{11}$/.test(b.yt_id || "") ? b.yt_id : null;
-  const num = (v, d) => (Number.isFinite(+v) ? Math.max(0, Math.min(+v, 86400)) : d);
-  const cs = num(b.cs, 0), ce = Math.max(num(b.ce, cs + 4), cs + 3);
-  const deck = clean(b.deck, 60) || "Asosiy";
-  const card_type = clean(b.card_type, 10) || "1";
+async function newDeck(env, uid, raw) {
+  const name = clean(raw, 40);
+  if (!name) throw new HttpError("Give the deck a name.");
+  const ex = await env.DB.prepare("SELECT id,name,created FROM decks WHERE user_id = ?1 AND name = ?2 COLLATE NOCASE").bind(uid, name).first();
+  if (ex) return ex;
+  return await env.DB.prepare("INSERT INTO decks(user_id,name,created) VALUES(?1,?2,?3) RETURNING id,name,created").bind(uid, name, Date.now()).first();
+}
+
+// One saved word = one "note": card 1 (English -> Uzbek) and, for type "rev", card 2 (Uzbek -> English).
+// "Words saved" counts the dir=0 cards, so a reversed word is still counted once.
+async function saveNote(env, uid, b) {
+  const deck = await env.DB.prepare("SELECT id FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();
+  if (!deck) throw new HttpError("Choose a deck first.");
+  const front = clean(b.front, 80), back = clean(b.back, 120), sentence = clean(b.sentence, 400);
+  if (!front || !back) throw new HttpError("Front and back cannot be empty.");
   const now = Date.now();
-
-  const r = await env.DB.prepare(
-    `INSERT INTO words(user_id,word,meaning,sentence,kind,vkey,yt_id,clip_start,clip_end,due,created,deck,card_type)
-     VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10,?11,?12)
-     ON CONFLICT(user_id,word,sentence) DO UPDATE SET meaning = excluded.meaning, deck = excluded.deck, card_type = excluded.card_type
-     RETURNING id`
-  ).bind(uid, word, meaning, sentence, kind, clean(b.vkey, 200) || null, yt, cs, ce, now, deck, card_type).first();
-
-  return { id: r.id, stats: await stats(env, uid) };
+  const ins = (dir, f, k, nid) =>
+    env.DB.prepare("INSERT INTO cards(user_id,deck_id,nid,dir,front,back,sentence,due,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8) RETURNING id").bind(uid, deck.id, nid, dir, f, k, sentence, now).first();
+  let main = await env.DB.prepare("SELECT id FROM cards WHERE user_id = ?1 AND deck_id = ?2 AND dir = 0 AND front = ?3 COLLATE NOCASE").bind(uid, deck.id, front).first();
+  if (main) {
+    await env.DB.prepare("UPDATE cards SET back = ?1, sentence = ?2 WHERE id = ?3 AND user_id = ?4").bind(back, sentence, main.id, uid).run();
+    await env.DB.prepare("UPDATE cards SET front = ?1, back = ?2, sentence = ?3 WHERE nid = ?4 AND dir = 1 AND user_id = ?5").bind(back, front, sentence, main.id, uid).run();
+  } else {
+    main = await ins(0, front, back, 0);
+    await env.DB.prepare("UPDATE cards SET nid = ?1 WHERE id = ?1").bind(main.id).run();
+  }
+  if (b.type === "rev") {
+    const has = await env.DB.prepare("SELECT id FROM cards WHERE nid = ?1 AND dir = 1 AND user_id = ?2").bind(main.id, uid).first();
+    if (!has) await ins(1, back, front, main.id);
+  }
+  return { id: main.id, stats: await stats(env, uid) };
 }
 
 /* ---------- AI helpers ---------- */
@@ -192,6 +200,27 @@ async function gemini(env, system, user, max = 1000) {
   throw new Error(err);
 }
 
+// Uzbek meaning of one word, as used in its sentence. Gemini first; if Gemini fails, Workers AI is the backup.
+async function translateWord(env, word, sentence) {
+  const sys = "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.";
+  const usr = "Word: " + word + "\nSentence: " + sentence;
+  try {
+    return await gemini(env, sys, usr, 100);
+  } catch (e) {
+    if (env.AI) {
+      for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"]) {
+        try {
+          const r = await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: usr }], max_tokens: 40 });
+          const t = String((r && r.response) || "").split("\n")[0].replace(/^["'“”‘’\s]+|["'“”‘’.\s]+$/g, "").slice(0, 60);
+          if (t) return t;
+        } catch (e2) {}
+      }
+    }
+    throw e;
+  }
+}
+
+// Existing English captions of a YouTube video (works only when the video has captions)
 async function ytTracks(id) {
   let reason = "blocked or no captions";
   try {
@@ -212,7 +241,6 @@ async function ytTracks(id) {
   } catch (e) {}
   throw new Error(reason);
 }
-
 async function ytCaptions(id) {
   const tracks = await ytTracks(id);
   const t = tracks.find((x) => (x.languageCode || "").startsWith("en") && x.kind !== "asr") || tracks.find((x) => (x.languageCode || "").startsWith("en"));
@@ -268,40 +296,45 @@ export default {
         return json({ stats: await stats(env, user.id) });
       }
 
-      /* words */
-      if (p === "/api/words" && m === "GET") {
-        const { results } = await env.DB.prepare("SELECT " + WORD_COLS + " FROM words WHERE user_id = ?1 ORDER BY created DESC, id DESC").bind(user.id).all();
-        return json({ words: results.map(outWord) });
+      /* decks */
+      if (p === "/api/decks" && m === "GET") {
+        const { results } = await env.DB.prepare("SELECT id,name,created FROM decks WHERE user_id = ?1 ORDER BY name COLLATE NOCASE").bind(user.id).all();
+        return json({ decks: results });
       }
-      if (p === "/api/words" && m === "POST") return json(await saveWord(env, user.id, body));
+      if (p === "/api/decks" && m === "POST") return json({ deck: await newDeck(env, user.id, body.name) });
+      const dm = p.match(/^\/api\/decks\/(\d+)$/);
+      if (dm && m === "DELETE") {
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM cards WHERE deck_id = ?1 AND user_id = ?2").bind(+dm[1], user.id),
+          env.DB.prepare("DELETE FROM decks WHERE id = ?1 AND user_id = ?2").bind(+dm[1], user.id),
+        ]);
+        return json({ stats: await stats(env, user.id) });
+      }
 
-      const wm = p.match(/^\/api\/words\/(\d+)(?:\/(review|frames))?$/);
-      if (wm) {
-        const id = +wm[1], sub = wm[2];
+      /* cards */
+      if (p === "/api/cards" && m === "GET") {
+        const { results } = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE user_id = ?1 ORDER BY created DESC, id DESC").bind(user.id).all();
+        return json({ cards: results.map(outCard) });
+      }
+      if (p === "/api/cards" && m === "POST") return json(await saveNote(env, user.id, body));
+
+      const cm = p.match(/^\/api\/cards\/(\d+)(?:\/(review))?$/);
+      if (cm) {
+        const id = +cm[1], sub = cm[2];
         if (!sub && m === "DELETE") {
-          await env.DB.prepare("DELETE FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).run();
+          const c = await env.DB.prepare("SELECT id,dir FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
+          if (c && c.dir === 0) await env.DB.prepare("DELETE FROM cards WHERE user_id = ?1 AND (id = ?2 OR nid = ?2)").bind(user.id, c.id).run();
+          else if (c) await env.DB.prepare("DELETE FROM cards WHERE id = ?1 AND user_id = ?2").bind(c.id, user.id).run();
           return json({ stats: await stats(env, user.id) });
-        }
-        if (sub === "frames" && m === "GET") {
-          const r = await env.DB.prepare("SELECT frames FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          let frames = []; try { frames = JSON.parse((r && r.frames) || "[]"); } catch (e) {}
-          return json({ frames });
-        }
-        if (sub === "frames" && m === "PUT") {
-          const f = body.frames;
-          const ok = Array.isArray(f) && f.length >= 1 && f.length <= 4 && f.every((s) => typeof s === "string" && s.startsWith("data:image/jpeg;base64,") && s.length < 30000);
-          if (!ok) throw new HttpError("Bad frames.");
-          await env.DB.prepare("UPDATE words SET frames = ?1 WHERE id = ?2 AND user_id = ?3").bind(JSON.stringify(f), id, user.id).run();
-          return json({ ok: true });
         }
         if (sub === "review" && m === "POST") {
           const g = [0, 1, 2].includes(+body.grade) ? +body.grade : 1;
-          const w = await env.DB.prepare("SELECT reps,ease,ivl FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          if (!w) throw new HttpError("Word not found.", 404);
+          const w = await env.DB.prepare("SELECT reps,ease,ivl FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
+          if (!w) throw new HttpError("Card not found.", 404);
           const n = sched(w, g);
-          await env.DB.prepare("UPDATE words SET reps=?1, ease=?2, ivl=?3, due=?4, reviewed=reviewed+1 WHERE id=?5 AND user_id=?6").bind(n.reps, n.ease, n.ivl, n.due, id, user.id).run();
-          const row = await env.DB.prepare("SELECT " + WORD_COLS + " FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          return json({ word: outWord(row) });
+          await env.DB.prepare("UPDATE cards SET reps=?1, ease=?2, ivl=?3, due=?4, reviewed=reviewed+1 WHERE id=?5 AND user_id=?6").bind(n.reps, n.ease, n.ivl, n.due, id, user.id).run();
+          const row = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
+          return json({ card: outCard(row) });
         }
       }
 
@@ -324,13 +357,7 @@ export default {
 
       if (p === "/api/translate" && m === "POST") {
         const word = String(body.word || "").slice(0, 60), sentence = String(body.sentence || "").slice(0, 400);
-        const meaning = await gemini(
-          env,
-          "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.",
-          "Word: " + word + "\nSentence: " + sentence,
-          100
-        );
-        return json({ meaning });
+        return json({ meaning: await translateWord(env, word, sentence) });
       }
 
       if (p === "/api/translate-lines" && m === "POST") {
