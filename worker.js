@@ -4,7 +4,7 @@ import html from "./index.html";
    TheBestLearning – Cloudflare Worker
    - Accounts: email + password (PBKDF2) and sessions stored in D1
    - Data: users, sessions, videos, words (with SRS fields) in D1
-   - AI: Whisper (Workers AI) for transcription, Gemini for Uzbek meaning
+   - AI: Whisper (Workers AI) for transcription, Gemini for Uzbek meaning (cached in D1)
    ===================================================================== */
 
 const enc = new TextEncoder();
@@ -72,6 +72,19 @@ const SCHEMA = [
     due INTEGER NOT NULL,
     created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_cards_user ON cards(user_id, deck_id)`,
+  `CREATE TABLE IF NOT EXISTS tcache (
+    k TEXT PRIMARY KEY,
+    v TEXT NOT NULL,
+    created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS caps (
+    user_id INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    data TEXT NOT NULL,
+    upto REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    updated INTEGER NOT NULL,
+    PRIMARY KEY(user_id, vkey))`,
 ];
 let ready = null;
 function init(env) {
@@ -179,113 +192,275 @@ async function saveNote(env, uid, b) {
   return { id: main.id, stats: await stats(env, uid) };
 }
 
-/* ---------- AI helpers ---------- */
-async function gemini(env, system, user, max = 1000) {
-  let err = "AI error", st = 0;
-  for (const model of ["gemini-flash-latest", "gemini-2.5-flash"]) {
-    for (const noThink of [true, false]) {
-      const cfg = { maxOutputTokens: Math.max(max, 2000) };
-      if (noThink) cfg.thinkingConfig = { thinkingBudget: 0 };
-      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: cfg }),
-      });
-      const j = await r.json(); st = r.status;
-      if (r.ok) return j.candidates[0].content.parts[0].text.trim();
-      err = (j.error && j.error.message) || "AI error " + r.status;
-      if (st !== 400) break;
-    }
-    if (st !== 404) break;
+/* ---------- cache (translations and YouTube captions are shared by all users) ---------- */
+const ck = async (kind, a, b = "") => kind + ":" + (await sha(String(a) + "\n" + b)).slice(0, 40);
+async function cacheGet(env, keys) {
+  const out = {};
+  for (let i = 0; i < keys.length; i += 50) {
+    const part = keys.slice(i, i + 50);
+    const { results } = await env.DB.prepare("SELECT k,v FROM tcache WHERE k IN (" + part.map(() => "?").join(",") + ")").bind(...part).all();
+    for (const r of results) out[r.k] = r.v;
   }
-  throw new Error(err);
+  return out;
+}
+async function cachePut(env, pairs) {
+  if (!pairs.length) return;
+  const now = Date.now();
+  await env.DB.batch(pairs.map(([k, v]) => env.DB.prepare("INSERT INTO tcache(k,v,created) VALUES(?1,?2,?3) ON CONFLICT(k) DO UPDATE SET v = excluded.v, created = excluded.created").bind(k, v, now)));
 }
 
-// Uzbek meaning of one word, as used in its sentence. Gemini first; if Gemini fails, Workers AI is the backup.
-async function translateWord(env, word, sentence) {
-  const sys = "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.";
-  const usr = "Word: " + word + "\nSentence: " + sentence;
+/* ---------- AI helpers ---------- */
+const GEM_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
+// "Thinking" makes Gemini slow and word translation does not need it. Models differ in how it is switched off.
+const GEM_THINK = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null];
+let gemOk = null; // the model + switch that worked last time in this isolate
+
+async function gemCall(env, model, think, system, user, max, ms) {
+  const gc = { maxOutputTokens: Math.max(max, 2000) };
+  if (think) gc.thinkingConfig = think;
+  let r;
   try {
-    return await gemini(env, sys, usr, 100);
+    r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: gc }),
+      signal: AbortSignal.timeout(ms),
+    });
   } catch (e) {
-    if (env.AI) {
-      for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"]) {
-        try {
-          const r = await env.AI.run(model, { messages: [{ role: "system", content: sys }, { role: "user", content: usr }], max_tokens: 40 });
-          const t = String((r && r.response) || "").split("\n")[0].replace(/^["'“”‘’\s]+|["'“”‘’.\s]+$/g, "").slice(0, 60);
-          if (t) return t;
-        } catch (e2) {}
+    throw Object.assign(new Error("The translator did not answer in time. Tap the word again."), { gem: "timeout" });
+  }
+  let j = null;
+  try { j = await r.json(); } catch (e) {}
+  if (r.ok) {
+    const parts = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
+    const text = parts ? parts.map((p) => p.text || "").join("").trim() : "";
+    if (text) return text;
+    throw Object.assign(new Error("The translator returned nothing."), { gem: "empty" });
+  }
+  const msg = (j && j.error && j.error.message) || "AI error " + r.status;
+  throw Object.assign(new Error(r.status === 429 ? "The translator is busy. Wait a few seconds and tap again." : msg), { gem: r.status });
+}
+async function gemini(env, system, user, max = 1000, ms = 9000) {
+  const run = async (m, t) => { const text = await gemCall(env, m, t, system, user, max, ms); gemOk = { m, t }; return text; };
+  if (gemOk) {
+    try { return await run(gemOk.m, gemOk.t); }
+    catch (e) { if (e.gem !== 400 && e.gem !== 404) throw e; gemOk = null; }
+  }
+  let err = null;
+  for (const m of GEM_MODELS) {
+    for (const t of GEM_THINK) {
+      try { return await run(m, t); }
+      catch (e) {
+        err = e;
+        if (e.gem === 404) break;                                   // unknown model name: try the next model
+        if (e.gem === 400 && t && /think/i.test(e.message)) continue; // this model wants another thinking switch
+        throw e;                                                    // busy, timeout, bad key ...: report it
       }
     }
-    throw e;
   }
+  throw err || new Error("AI error");
 }
 
-// Existing English captions of a YouTube video (works only when the video has captions)
+const SYS_WORD = "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.";
+// Uzbek meaning of one word, as used in its sentence. Cached. Gemini first; if Gemini fails, Workers AI is the backup.
+async function translateWord(env, word, sentence) {
+  word = word.toLowerCase();
+  const key = await ck("w", word, sentence);
+  const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
+  if (hit) return hit;
+  const usr = "Word: " + word + "\nSentence: " + sentence;
+  let err;
+  try {
+    const text = clean(await gemini(env, SYS_WORD, usr, 100), 60).replace(/^["“”\s]+|["“”.\s]+$/g, "");
+    if (text) { await cachePut(env, [[key, text]]).catch(() => {}); return text; }
+  } catch (e) { err = e; }
+  if (env.AI) {
+    for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"]) {
+      try {
+        const r = await env.AI.run(model, { messages: [{ role: "system", content: SYS_WORD }, { role: "user", content: usr }], max_tokens: 40 });
+        const t = String((r && r.response) || "").split("\n")[0].replace(/^["“”\s]+|["“”.\s]+$/g, "").slice(0, 60);
+        if (t) return t;
+      } catch (e2) {}
+    }
+  }
+  throw err || new Error("Translation failed.");
+}
+
+const STOP = new Set("the a an and or of to in on at is are was were be been i you he she it we they me my your his her our their this that do does did for with as by not no so if but".split(" "));
+// All meaningful words of one subtitle line in ONE request, so the next taps in that line are instant.
+async function translateWords(env, sentence) {
+  const words = [...new Set(sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [])].filter((w) => !STOP.has(w) && w.length > 1).slice(0, 24);
+  if (!words.length) return {};
+  const keys = await Promise.all(words.map((w) => ck("w", w, sentence)));
+  const hits = await cacheGet(env, keys).catch(() => ({}));
+  const out = {}, todo = [];
+  words.forEach((w, i) => (hits[keys[i]] ? (out[w] = hits[keys[i]]) : todo.push(w)));
+  if (todo.length) {
+    const txt = await gemini(
+      env,
+      "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given an English sentence and a list of words from it, reply with ONLY a JSON object that maps each listed word to its Uzbek meaning as used in that sentence (1 to 4 words each). No markdown, no extra keys.",
+      "Sentence: " + sentence + "\nWords: " + JSON.stringify(todo),
+      800
+    );
+    let obj = {};
+    try { obj = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch (e) {}
+    const put = [];
+    for (const w of todo) {
+      const v = clean(obj && obj[w], 60);
+      if (v) { out[w] = v; put.push([keys[words.indexOf(w)], v]); }
+    }
+    await cachePut(env, put).catch(() => {});
+  }
+  return out;
+}
+
+// Whole subtitle lines. Lines that were translated before come from the cache.
+async function translateLines(env, lines) {
+  const keys = await Promise.all(lines.map((l) => ck("l", l)));
+  const hits = await cacheGet(env, keys).catch(() => ({}));
+  const out = lines.map((l, i) => hits[keys[i]] || "");
+  const idx = out.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
+  if (idx.length) {
+    const txt = await gemini(
+      env,
+      "Translate each English subtitle line into natural Uzbek (Latin script, use o‘ and g‘). Reply with ONLY a JSON array of strings, same length and order as the input. No markdown.",
+      JSON.stringify(idx.map((i) => lines[i])),
+      3000
+    );
+    let arr = [];
+    try { arr = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1)); } catch (e) {}
+    const put = [];
+    if (Array.isArray(arr) && arr.length === idx.length) {
+      idx.forEach((li, k) => { const v = clean(arr[k], 400); if (v) { out[li] = v; put.push([keys[li], v]); } });
+    }
+    await cachePut(env, put).catch(() => {});
+  }
+  return out;
+}
+
+/* ---------- YouTube captions ---------- */
+const tsec = (s) => { const p = String(s).replace(",", ".").split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
+// short cues -> sentence-sized caption lines
+function mergeCues(cues) {
+  const out = [];
+  let cur = null;
+  for (const c of cues) {
+    const text = String(c.text || "").replace(/\s+/g, " ").trim();
+    if (!text) continue;
+    if (!cur) cur = { start: c.start, end: c.end, text };
+    else { cur.text += " " + text; cur.end = c.end; }
+    if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+// WebVTT, SRT or TTML text -> caption lines
+function parseCaptionText(raw) {
+  const t = String(raw).replace(/^﻿/, "").replace(/\r/g, "");
+  const cues = [];
+  if (/<tt[\s>]/.test(t)) {
+    for (const m of t.matchAll(/<p [^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/p>/g)) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: m[3].replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "") });
+  } else {
+    let prev = [];
+    for (const b of t.split(/\n{2,}/)) {
+      const lines = b.split("\n"), k = lines.findIndex((l) => l.includes("-->"));
+      if (k < 0) continue;
+      const m = lines[k].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
+      if (!m) continue;
+      const own = lines.slice(k + 1).map((l) => l.replace(/<[^>]+>/g, "").trim()).filter(Boolean);
+      const fresh = own.filter((l) => !prev.includes(l)); // auto captions repeat the previous line
+      prev = own;
+      if (fresh.length) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: fresh.join(" ") });
+    }
+  }
+  const dec = (x) => x.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const segs = mergeCues(cues.map((c) => ({ ...c, text: dec(c.text) })));
+  if (!segs.length) throw new Error("empty captions");
+  return segs;
+}
+
 const YT_CLIENTS = [
-  { name: "ANDROID", ver: "20.10.38", id: 3, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", extra: { androidSdkVersion: 34 } },
-  { name: "IOS", ver: "20.10.4", id: 5, ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", extra: { deviceModel: "iPhone16,2" } },
-  { name: "WEB", ver: "2.20250312.04.00", id: 1, ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36", extra: {} },
+  { ctx: { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en", gl: "US" }, ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", n: 28 },
+  { ctx: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en", gl: "US" }, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", n: 3 },
+  { ctx: { clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en", gl: "US" }, ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", n: 5 },
 ];
-async function ytTracks(id) {
-  let reason = "blocked or no captions";
+const tmo = (ms) => AbortSignal.timeout(ms);
+const isEn = (x) => /^en/i.test(x || "");
+
+// The list of caption tracks of a YouTube video. Every failure reason is collected in `why` so the page can show it.
+async function ytTracks(id, why) {
   for (const c of YT_CLIENTS) {
     try {
       const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
         method: "POST",
-        headers: { "content-type": "application/json", "User-Agent": c.ua, "X-YouTube-Client-Name": String(c.id), "X-YouTube-Client-Version": c.ver },
-        body: JSON.stringify({ context: { client: Object.assign({ clientName: c.name, clientVersion: c.ver, hl: "en", gl: "US" }, c.extra) }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
+        headers: { "content-type": "application/json", "User-Agent": c.ua, "X-YouTube-Client-Name": String(c.n), "X-YouTube-Client-Version": c.ctx.clientVersion },
+        body: JSON.stringify({ context: { client: c.ctx }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
+        signal: tmo(6000),
       });
       const j = await r.json();
       const t = j && j.captions && j.captions.playerCaptionsTracklistRenderer && j.captions.playerCaptionsTracklistRenderer.captionTracks;
       if (t && t.length) return t;
-      reason = (j && j.playabilityStatus && (j.playabilityStatus.reason || j.playabilityStatus.status)) || "video has no captions";
-    } catch (e) {}
+      const ps = j && j.playabilityStatus;
+      why.push(c.ctx.clientName + ": " + ((ps && ps.status + (ps.reason ? " (" + ps.reason + ")" : "")) || "no caption list"));
+    } catch (e) { why.push(c.ctx.clientName + ": " + String((e && e.message) || e).slice(0, 40)); }
   }
   try {
-    const page = await (await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": YT_CLIENTS[2].ua } })).text();
+    const page = await (await fetch("https://www.youtube.com/watch?v=" + id, { headers: { "Accept-Language": "en-US,en;q=0.9", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36" }, signal: tmo(6000) })).text();
     const m = page.match(/"captionTracks":(\[.*?\]),"(?:audioTracks|translationLanguages|defaultAudioTrackIndex)"/);
     if (m) return JSON.parse(m[1]);
-  } catch (e) {}
-  throw new Error(reason);
+    why.push("page: no caption list");
+  } catch (e) { why.push("page: " + String((e && e.message) || e).slice(0, 40)); }
+  return null;
 }
-// Optional fallback (needs secret SUPADATA_API_KEY): works even when YouTube blocks Cloudflare IPs
-async function supaCaptions(env, id) {
-  const r = await fetch("https://api.supadata.ai/v1/youtube/transcript?lang=en&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + id), { headers: { "x-api-key": env.SUPADATA_API_KEY } });
+
+// Free public mirrors of YouTube (they come and go) and, if you add a SUPADATA_API_KEY secret, the Supadata service.
+const PIPED = ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"];
+const INVIDIOUS = ["https://inv.nadeko.net", "https://yewtu.be"];
+async function pipedCaps(h, id) {
+  const j = await (await fetch(h + "/streams/" + id, { signal: tmo(5000) })).json();
+  const subs = (j && j.subtitles) || [];
+  const s = subs.find((x) => isEn(x.code) && !x.autoGenerated) || subs.find((x) => isEn(x.code));
+  if (!s || !s.url) throw new Error("no English track");
+  return parseCaptionText(await (await fetch(s.url, { signal: tmo(6000) })).text());
+}
+async function invidiousCaps(h, id) {
+  const j = await (await fetch(h + "/api/v1/captions/" + id, { signal: tmo(5000) })).json();
+  const c = (j && j.captions) || [];
+  const s = c.find((x) => isEn(x.language_code) && !/auto/i.test(x.label || "")) || c.find((x) => isEn(x.language_code));
+  if (!s || !s.url) throw new Error("no English track");
+  return parseCaptionText(await (await fetch(h + s.url, { signal: tmo(6000) })).text());
+}
+async function supadataCaps(env, id) {
+  const r = await fetch("https://api.supadata.ai/v1/transcript?url=" + encodeURIComponent("https://youtu.be/" + id) + "&lang=en", { headers: { "x-api-key": env.SUPADATA_API_KEY }, signal: tmo(20000) });
   const j = await r.json();
-  if (!r.ok || !Array.isArray(j.content)) throw new Error((j && j.message) || "transcript service " + r.status);
-  const out = []; let cur = null;
-  for (const it of j.content) {
-    const text = String(it.text || "").replace(/\s+/g, " ").trim(); if (!text) continue;
-    const start = (it.offset || 0) / 1000, end = start + (it.duration || 2000) / 1000;
-    if (!cur) cur = { start, end, text }; else { cur.text += " " + text; cur.end = end; }
-    if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
-  }
-  if (cur) out.push(cur);
-  if (!out.length) throw new Error("empty transcript");
-  return out;
+  if (!r.ok || !Array.isArray(j.content)) throw new Error("supadata " + r.status);
+  const segs = mergeCues(j.content.map((c) => ({ start: c.offset / 1000, end: (c.offset + (c.duration || 2000)) / 1000, text: c.text })));
+  if (!segs.length) throw new Error("empty");
+  return segs;
 }
-async function ytCaptions(id) {
-  const tracks = await ytTracks(id);
-  const t = tracks.find((x) => (x.languageCode || "").startsWith("en") && x.kind !== "asr") || tracks.find((x) => (x.languageCode || "").startsWith("en"));
-  if (!t) throw new Error("no English captions");
-  const txt = await (await fetch(t.baseUrl + "&fmt=json3")).text();
-  if (!txt) throw new Error("caption file blocked");
-  const j = JSON.parse(txt);
-  const out = [];
-  let cur = null;
-  for (const ev of j.events || []) {
-    if (!ev.segs) continue;
-    const text = ev.segs.map((s) => s.utf8).join("").replace(/\s+/g, " ").trim();
-    if (!text) continue;
-    const start = ev.tStartMs / 1000, end = (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000;
-    if (!cur) cur = { start, end, text };
-    else { cur.text += " " + text; cur.end = end; }
-    if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) { out.push(cur); cur = null; }
+
+async function ytCaptions(env, id) {
+  const why = [];
+  let segs = null;
+  const tracks = await ytTracks(id, why);
+  if (tracks) {
+    const t = tracks.find((x) => isEn(x.languageCode) && x.kind !== "asr") || tracks.find((x) => isEn(x.languageCode));
+    if (!t) why.push("no English captions on this video");
+    else {
+      try {
+        const j = await (await fetch(t.baseUrl + "&fmt=json3", { signal: tmo(8000) })).json();
+        segs = mergeCues((j.events || []).filter((ev) => ev.segs).map((ev) => ({ start: ev.tStartMs / 1000, end: (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000, text: ev.segs.map((x) => x.utf8).join("") })));
+      } catch (e) { why.push("caption file: " + String((e && e.message) || e).slice(0, 40)); }
+      if (!segs || !segs.length) why.push("YouTube sent an empty caption file");
+    }
   }
-  if (cur) out.push(cur);
-  if (!out.length) throw new Error("empty captions");
-  return out;
+  if (!segs || !segs.length) {
+    const jobs = PIPED.map((h) => pipedCaps(h, id)).concat(INVIDIOUS.map((h) => invidiousCaps(h, id)));
+    if (env.SUPADATA_API_KEY) jobs.unshift(supadataCaps(env, id));
+    try { segs = await Promise.any(jobs); } catch (e) { why.push("backup sources did not answer"); }
+  }
+  if (!segs || !segs.length) throw new Error(why.join(" · "));
+  return segs;
 }
 
 /* ---------- router ---------- */
@@ -364,12 +539,34 @@ export default {
         }
       }
 
+      /* saved captions: a long podcast is transcribed once, and an interrupted job can continue */
+      if (p === "/api/captions" && m === "GET") {
+        const key = clean(url.searchParams.get("key"), 200);
+        const r = key ? await env.DB.prepare("SELECT data,upto,total,done FROM caps WHERE user_id = ?1 AND vkey = ?2").bind(user.id, key).first() : null;
+        return json(r ? { data: r.data, upto: r.upto, total: r.total, done: !!r.done } : {});
+      }
+      if (p === "/api/captions" && m === "PUT") {
+        const key = clean(body.key, 200), data = typeof body.data === "string" ? body.data : "";
+        let ok = false; try { ok = Array.isArray(JSON.parse(data)); } catch (e) {}
+        if (!key || !ok || data.length > 1.8e6) throw new HttpError("Bad captions.");
+        await env.DB.prepare("INSERT INTO caps(user_id,vkey,data,upto,total,done,updated) VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(user_id,vkey) DO UPDATE SET data = excluded.data, upto = excluded.upto, total = excluded.total, done = excluded.done, updated = excluded.updated")
+          .bind(user.id, key, data, +body.upto || 0, +body.total || 0, body.done ? 1 : 0, Date.now()).run();
+        return json({ ok: true });
+      }
+
       /* AI */
       if (p === "/api/transcribe" && m === "POST") {
         if (!env.AI) throw new HttpError("Workers AI is not connected (binding AI).", 500);
         const audio = String(body.audio || "");
         if (!audio || audio.length > 4e6) throw new HttpError("Bad audio.");
-        const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, language: "en" });
+        let r;
+        try { r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, language: "en" }); }
+        catch (e) {
+          const msg = String((e && e.message) || e);
+          if (/neurons|allocation|quota/i.test(msg)) throw new HttpError("The free AI limit for today is used up. It resets at 05:00 Tashkent time.", 429);
+          if (/capacity|busy|try again|timeout/i.test(msg)) throw new HttpError("The speech service is busy.", 503);
+          throw new HttpError("Speech recognition failed: " + msg.slice(0, 120), 502);
+        }
         let segments = Array.isArray(r.segments) ? r.segments : [];
         if (!segments.length && r.text && r.text.trim()) segments = [{ start: 0, end: 30, text: r.text.trim() }];
         return json({ segments });
@@ -377,8 +574,15 @@ export default {
 
       if (p === "/api/yt" && m === "POST") {
         if (!/^[A-Za-z0-9_-]{11}$/.test(body.id || "")) throw new HttpError("Bad video id");
-        try { return json({ segments: await ytCaptions(body.id).catch(async (e) => { if (!env.SUPADATA_API_KEY) throw e; return await supaCaptions(env, body.id); }) }); }
-        catch (e) { throw new HttpError("No captions: " + String(e.message).slice(0, 80), 422); }
+        const key = "yt:" + body.id;
+        const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
+        if (hit) { try { return json({ segments: JSON.parse(hit), cached: true }); } catch (e) {} }
+        let segments;
+        try { segments = await ytCaptions(env, body.id); }
+        catch (e) { throw new HttpError(String((e && e.message) || e).slice(0, 380), 422); }
+        const str = JSON.stringify(segments);
+        if (str.length < 1.5e6) await cachePut(env, [[key, str]]).catch(() => {});
+        return json({ segments });
       }
 
       if (p === "/api/translate" && m === "POST") {
@@ -387,33 +591,18 @@ export default {
       }
 
       if (p === "/api/translate-words" && m === "POST") {
-        const sentence = String(body.sentence || "").slice(0, 400);
-        const words = (Array.isArray(body.words) ? body.words : []).slice(0, 40).map((x) => String(x).slice(0, 40));
-        if (!words.length) return json({ meanings: {} });
-        const out = await gemini(env, "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a sentence and words from it, reply with ONLY a JSON object mapping each word to its Uzbek meaning as used in that sentence (1 to 4 words each). No markdown.", "Sentence: " + sentence + "\nWords: " + JSON.stringify(words), 1500);
-        let o = {}; try { o = JSON.parse(out.slice(out.indexOf("{"), out.lastIndexOf("}") + 1)); } catch (e) {}
-        const meanings = {};
-        for (const x of words) if (typeof o[x] === "string" && o[x].trim()) meanings[x] = o[x].trim().slice(0, 60);
-        return json({ meanings });
+        return json({ words: await translateWords(env, clean(body.sentence, 400)) });
       }
 
       if (p === "/api/translate-lines" && m === "POST") {
-        const lines = (body.lines || []).slice(0, 40).map((l) => String(l).slice(0, 300));
-        const out = await gemini(
-          env,
-          "Translate each English subtitle line into natural Uzbek (Latin script, use o‘ and g‘). Reply with ONLY a JSON array of strings, same length and order as the input. No markdown.",
-          JSON.stringify(lines),
-          3000
-        );
-        const a = out.indexOf("["), z = out.lastIndexOf("]");
-        let arr = []; try { arr = JSON.parse(out.slice(a, z + 1)); } catch (e) {}
-        return json({ lines: Array.isArray(arr) ? arr : [] });
+        const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 30).map((l) => clean(l, 300)).filter(Boolean);
+        return json({ lines: lines.length ? await translateLines(env, lines) : [] });
       }
 
       throw new HttpError("Not found", 404);
     } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
-      return json({ error: String((e && e.message) || e).slice(0, 200) }, status);
+      const status = e instanceof HttpError ? e.status : e && e.gem === 429 ? 429 : 500;
+      return json({ error: String((e && e.message) || e).slice(0, 400) }, status);
     }
   },
 };
