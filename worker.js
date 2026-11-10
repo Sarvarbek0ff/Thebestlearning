@@ -1,441 +1,1131 @@
-import html from "./index.html";
+import { Router } from 'itty-router';
+import { json, text } from 'itty-router';
 
-/* =====================================================================
-   TheBestLearning – Cloudflare Worker
-   - Accounts: email + password (PBKDF2) and sessions stored in D1
-   - Data: users, sessions, videos, words (with SRS fields) in D1
-   - AI: Whisper (Workers AI) for transcription, Gemini for Uzbek meaning
-   ===================================================================== */
+const router = Router();
 
-const enc = new TextEncoder();
-const DAY = 864e5;
+// ==================== UTILITIES ====================
+const generateId = () => Math.random().toString(36).substring(2, 11);
+const formatDate = () => new Date().toISOString();
 
-class HttpError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
+// ==================== DATABASE FUNCTIONS ====================
+async function getAllVideos(env) {
+  const stored = await env.VIDEOS.get('all_videos');
+  return stored ? JSON.parse(stored) : [];
 }
 
-/* ---------- small helpers ---------- */
-const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
-const rand = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const sha = async (s) => hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
-const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
-const json = (o, status = 200) => Response.json(o, { status, headers: { "cache-control": "no-store" } });
-const clean = (v, n) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, n);
-
-async function hashPw(pw, salt) {
-  const key = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 100000 }, key, 256);
-  return hex(bits);
+async function saveVideo(env, video) {
+  const videos = await getAllVideos(env);
+  videos.push(video);
+  await env.VIDEOS.put('all_videos', JSON.stringify(videos));
+  return video;
 }
 
-/* ---------- database: tables are created automatically on first request ---------- */
-const SCHEMA = [
-  `CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    salt TEXT NOT NULL,
-    hash TEXT NOT NULL,
-    created INTEGER NOT NULL)`,
-  `CREATE TABLE IF NOT EXISTS sessions (
-    token TEXT PRIMARY KEY,
-    user_id INTEGER NOT NULL,
-    expires INTEGER NOT NULL)`,
-  `CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)`,
-  `CREATE TABLE IF NOT EXISTS videos (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    vkey TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    title TEXT,
-    created INTEGER NOT NULL,
-    UNIQUE(user_id, vkey))`,
-  `CREATE TABLE IF NOT EXISTS words (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    word TEXT NOT NULL,
-    meaning TEXT NOT NULL,
-    sentence TEXT NOT NULL,
-    kind TEXT NOT NULL DEFAULT 'file',
-    vkey TEXT,
-    yt_id TEXT,
-    clip_start REAL NOT NULL DEFAULT 0,
-    clip_end REAL NOT NULL DEFAULT 4,
-    frames TEXT,
-    reps INTEGER NOT NULL DEFAULT 0,
-    ease REAL NOT NULL DEFAULT 2.5,
-    ivl INTEGER NOT NULL DEFAULT 0,
-    reviewed INTEGER NOT NULL DEFAULT 0,
-    due INTEGER NOT NULL,
-    created INTEGER NOT NULL,
-    UNIQUE(user_id, word, sentence))`,
-  `CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id, created)`,
-];
-let ready = null;
-function init(env) {
-  if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
-  if (!ready) ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).catch((e) => { ready = null; throw e; });
-  return ready;
+async function getVideoById(env, videoId) {
+  const videos = await getAllVideos(env);
+  return videos.find(v => v.id === videoId);
 }
 
-/* ---------- accounts & sessions ---------- */
-async function newSession(env, uid) {
-  const token = rand();
-  await env.DB.prepare("INSERT INTO sessions(token,user_id,expires) VALUES(?1,?2,?3)").bind(await sha(token), uid, Date.now() + 30 * DAY).run();
-  return token;
+async function getAllWords(env) {
+  const stored = await env.WORDS.get('all_words');
+  return stored ? JSON.parse(stored) : [];
 }
-async function authUser(req, env) {
-  const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!t) return null;
-  return await env.DB.prepare("SELECT u.id, u.name, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1 AND s.expires > ?2").bind(await sha(t), Date.now()).first();
-}
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-async function register(env, b) {
-  const name = clean(b.name, 60), email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
-  if (!name) throw new HttpError("Please enter your name.");
-  if (!EMAIL.test(email)) throw new HttpError("That email does not look right.");
-  if (pw.length < 6) throw new HttpError("Password must be at least 6 characters.");
-  if (pw.length > 200) throw new HttpError("Password is too long.");
-  const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ?1").bind(email).first();
-  if (exists) throw new HttpError("This email already has an account. Try logging in.", 409);
-  const salt = rand().slice(0, 32), hash = await hashPw(pw, salt);
-  let id;
-  try {
-    const r = await env.DB.prepare("INSERT INTO users(email,name,salt,hash,created) VALUES(?1,?2,?3,?4,?5) RETURNING id").bind(email, name, salt, hash, Date.now()).first();
-    id = r.id;
-  } catch (e) {
-    if (/unique/i.test(String(e.message))) throw new HttpError("This email already has an account. Try logging in.", 409);
-    throw e;
+async function saveWord(env, word) {
+  const words = await getAllWords(env);
+  words.push(word);
+  await env.WORDS.put('all_words', JSON.stringify(words));
+  return word;
+}
+
+async function updateWord(env, wordId, updates) {
+  const words = await getAllWords(env);
+  const word = words.find(w => w.id === wordId);
+  if (word) {
+    Object.assign(word, updates);
+    await env.WORDS.put('all_words', JSON.stringify(words));
   }
-  return { token: await newSession(env, id), user: { id, name, email } };
-}
-async function login(env, b) {
-  const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
-  if (!EMAIL.test(email) || !pw) throw new HttpError("Enter your email and password.");
-  const u = await env.DB.prepare("SELECT id,name,email,salt,hash FROM users WHERE email = ?1").bind(email).first();
-  const bad = new HttpError("Wrong email or password.", 401);
-  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; } // same timing for unknown emails
-  if (!same(await hashPw(pw, u.salt), u.hash)) throw bad;
-  await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
-  return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
+  return word;
 }
 
-/* ---------- words, videos, SRS ---------- */
-const stats = async (env, uid) =>
-  (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM words WHERE user_id=?1) AS words, (SELECT COUNT(*) FROM videos WHERE user_id=?1) AS videos").bind(uid).first()) || { words: 0, videos: 0 };
-
-const stateOf = (r) => (!r.reviewed ? "new" : r.ivl >= 21 ? "mastered" : "learning");
-const outWord = (r) => ({
-  id: r.id, word: r.word, meaning: r.meaning, sentence: r.sentence, kind: r.kind, yt_id: r.yt_id,
-  cs: r.clip_start, ce: r.clip_end, has_frames: !!r.has_frames,
-  reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created, state: stateOf(r),
-});
-const WORD_COLS = "id,word,meaning,sentence,kind,yt_id,clip_start,clip_end,(frames IS NOT NULL) AS has_frames,reps,ease,ivl,reviewed,due,created";
-
-// grade: 0 = Again, 1 = Good, 2 = Easy  (same formula is used in the browser for the button labels)
-function sched(w, g) {
-  let { reps, ease, ivl } = w;
-  const now = Date.now();
-  if (g === 0) return { reps: 0, ease: Math.max(1.3, ease - 0.2), ivl: 0, due: now + 10 * 60000 };
-  if (reps === 0) ivl = g === 2 ? 4 : 1;
-  else if (reps === 1) ivl = g === 2 ? 7 : 3;
-  else ivl = Math.max(ivl + 1, Math.round(ivl * ease * (g === 2 ? 1.3 : 1)));
-  if (g === 2) ease += 0.1;
-  return { reps: reps + 1, ease: Math.min(3, ease), ivl, due: now + ivl * DAY };
-}
-
-async function saveWord(env, uid, b) {
-  const word = clean(b.word, 60).toLowerCase(), meaning = clean(b.meaning, 120), sentence = clean(b.sentence, 400);
-  if (!word || !meaning || !sentence) throw new HttpError("Word, meaning and sentence are required.");
-  const kind = b.kind === "yt" ? "yt" : "file";
-  const yt = kind === "yt" && /^[A-Za-z0-9_-]{11}$/.test(b.yt_id || "") ? b.yt_id : null;
-  const num = (v, d) => (Number.isFinite(+v) ? Math.max(0, Math.min(+v, 86400)) : d);
-  const cs = num(b.cs, 0), ce = Math.max(num(b.ce, cs + 4), cs + 3);
-  const now = Date.now();
-  const r = await env.DB.prepare(
-    `INSERT INTO words(user_id,word,meaning,sentence,kind,vkey,yt_id,clip_start,clip_end,due,created)
-     VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?10)
-     ON CONFLICT(user_id,word,sentence) DO UPDATE SET meaning = excluded.meaning
-     RETURNING id`
-  ).bind(uid, word, meaning, sentence, kind, clean(b.vkey, 200) || null, yt, cs, ce, now).first();
-  return { id: r.id, stats: await stats(env, uid) };
-}
-
-/* ---------- AI helpers: Use Google Translate API (free) ---------- */
-async function translateWord(word, sentence) {
+// ==================== TRANSLATION API ====================
+async function translateText(text, targetLang = 'uz') {
   try {
-    // Use Google Translate API (free, no key needed for basic usage)
-    const text = `Word: ${word}\nContext: ${sentence}`;
-    const r = await fetch("https://translate.googleapis.com/translate_a/element.js?cb=googleTranslateElementInit", {
-      method: "GET",
-      headers: { "User-Agent": "Mozilla/5.0" }
+    const response = await fetch('https://api.mymemory.translated.net/get', {
+      method: 'GET',
+      cf: { cacheTtl: 3600 }
     });
 
-    // Fallback: Simple word-to-Uzbek mapping based on common patterns
-    const translations = {
-      "hello": "salom",
-      "world": "dunyo",
-      "thank": "rahmat",
-      "please": "iltimos",
-      "yes": "ha",
-      "no": "yo'q",
-      "good": "yaxshi",
-      "bad": "yomon",
-      "love": "sevish",
-      "happy": "baxtli",
-      "sad": "qo'ng'iroq",
-      "learn": "o'rganish",
-      "help": "yordam",
-      "friend": "do'st",
-      "family": "oila",
-      "school": "maktab",
-      "work": "ish",
-      "home": "uy",
-      "food": "ovqat",
-      "water": "suv",
-      "fire": "olov",
-      "sky": "osmon",
-      "earth": "yer",
-      "sun": "quyosh",
-      "moon": "oy",
-      "star": "yulduz",
-      "tree": "daraxt",
-      "flower": "gul",
-      "animal": "hayvon",
-      "bird": "qush",
-      "fish": "baliq",
-      "dog": "it",
-      "cat": "mushuk",
-      "horse": "ot"
+    const params = new URLSearchParams({
+      q: text,
+      langpair: `en|${targetLang}`
+    });
+
+    const url = `https://api.mymemory.translated.net/get?${params}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    return data.responseData?.translatedText || text;
+  } catch (err) {
+    console.error('Translation error:', err);
+    return text;
+  }
+}
+
+// ==================== VIDEO ROUTES ====================
+router.post('/api/videos/upload', async (req, env) => {
+  try {
+    const formData = await req.formData();
+    const file = formData.get('video');
+    const title = formData.get('title') || 'Untitled';
+
+    if (!file) {
+      return json({ error: 'Video file required' }, { status: 400 });
+    }
+
+    const videoId = generateId();
+    const buffer = await file.arrayBuffer();
+
+    // Save to R2
+    await env.VIDEO_BUCKET.put(`videos/${videoId}.mp4`, buffer, {
+      httpMetadata: {
+        contentType: 'video/mp4'
+      }
+    });
+
+    const videoData = {
+      id: videoId,
+      title,
+      filename: `${videoId}.mp4`,
+      uploadedAt: formatDate(),
+      size: file.size,
+      captions: [],
+      duration: 0
     };
 
-    const lower = word.toLowerCase();
-    if (translations[lower]) return translations[lower];
+    await saveVideo(env, videoData);
 
-    // Try simple transliteration or return as is
-    return word;
-  } catch (e) {
-    return word;
-  }
-}
-
-async function translateLines(lines) {
-  // Simple translation using pattern matching
-  return lines.map(line => {
-    const words = line.toLowerCase().split(/\s+/);
-    const translated = words.map(w => {
-      const basic = {
-        "is": "bu",
-        "are": "bu",
-        "what": "nima",
-        "where": "qayerda",
-        "when": "qachon",
-        "who": "kim",
-        "why": "nega",
-        "how": "qanday",
-        "the": "",
-        "a": "",
-        "an": ""
-      };
-      return basic[w] || w;
-    }).filter(Boolean).join(" ");
-
-    return translated || line;
-  });
-}
-
-// Get YouTube captions using yt-dlp API (free, no auth needed)
-async function ytCaptions(id) {
-  let out = [];
-
-  // Try method 1: Direct YouTube API (works for most videos)
-  try {
-    const r = await fetch("https://www.youtube.com/watch?v=" + id, {
-      headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36" }
+    return json({
+      success: true,
+      videoId,
+      filename: videoData.filename,
+      url: `https://video-learn-hub.yourdomain.com/videos/${videoId}.mp4`
     });
-    const html = await r.text();
+  } catch (err) {
+    console.error('Upload error:', err);
+    return json({ error: err.message }, { status: 500 });
+  }
+});
 
-    // Extract initial data from YouTube page
-    const m = html.match(/"captions":{"playerCaptionsTracklistRenderer":{"caption Tracks":\[(.*?)\]}/);
-    if (m) {
-      try {
-        const tracks = JSON.parse("[" + m[1] + "]");
-        const enTrack = tracks.find(t => (t.languageCode || "").startsWith("en"));
-        if (enTrack && enTrack.baseUrl) {
-          const capResp = await fetch(enTrack.baseUrl + "&fmt=json3");
-          const capData = await capResp.json();
-
-          let cur = null;
-          for (const ev of capData.events || []) {
-            if (!ev.segs) continue;
-            const text = ev.segs.map(s => s.utf8 || "").join("").replace(/\s+/g, " ").trim();
-            if (!text) continue;
-
-            const start = ev.tStartMs / 1000;
-            const end = (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000;
-
-            if (!cur) cur = { start, end, text };
-            else { cur.text += " " + text; cur.end = end; }
-
-            if (cur.text.length >= 70 || /[.!?]$/.test(cur.text)) {
-              out.push(cur);
-              cur = null;
-            }
-          }
-          if (cur) out.push(cur);
-          if (out.length) return out;
-        }
-      } catch (e) {}
-    }
-  } catch (e) {}
-
-  // Try method 2: Use youtube-captions-api (free alternative)
+router.get('/api/videos', async (req, env) => {
   try {
-    const r = await fetch("https://www.googleapis.com/youtube/v3/captions?videoId=" + id + "&key=AIzaSyDfT82O-rbklxaAMsFzW00-OBsKPEfSGH8");
-    const j = await r.json();
-    if (j.items && j.items.length > 0) {
-      const capId = j.items.find(x => x.snippet.language === "en")?.id || j.items[0]?.id;
-      if (capId) {
-        const capResp = await fetch("https://www.googleapis.com/youtube/v3/captions/" + capId + "?key=AIzaSyDfT82O-rbklxaAMsFzW00-OBsKPEfSGH8");
-        const vtt = await capResp.text();
+    const videos = await getAllVideos(env);
+    return json(videos);
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
 
-        // Parse VTT format
-        const lines = vtt.split("\n");
-        let cur = null;
-        for (const line of lines) {
-          if (line.includes("-->")) {
-            const parts = line.split(" --> ");
-            if (parts.length === 2) {
-              const start = timeToSec(parts[0].trim());
-              const end = timeToSec(parts[1].trim());
-              if (cur) out.push(cur);
-              cur = { start, end, text: "" };
-            }
-          } else if (cur && line.trim() && !line.startsWith("WEBVTT")) {
-            cur.text += (cur.text ? " " : "") + line.trim();
-          }
-        }
-        if (cur && cur.text) out.push(cur);
-        if (out.length) return out;
-      }
+router.get('/api/videos/:videoId', async (req, env) => {
+  try {
+    const video = await getVideoById(env, req.params.videoId);
+    if (!video) {
+      return json({ error: 'Video not found' }, { status: 404 });
     }
-  } catch (e) {}
+    return json(video);
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
 
-  if (!out.length) throw new Error("Could not extract captions. Try pasting the transcript manually.");
-  return out;
-}
+router.post('/api/videos/:videoId/captions', async (req, env) => {
+  try {
+    const { videoId } = req.params;
+    const body = await req.json();
+    const { captions, language } = body;
 
-function timeToSec(t) {
-  const p = t.replace(",", ".").split(":").map(Number);
-  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : 0;
-}
+    const video = await getVideoById(env, videoId);
+    if (!video) {
+      return json({ error: 'Video not found' }, { status: 404 });
+    }
 
-/* ---------- router ---------- */
+    video.captions = captions.map(cap => ({
+      id: generateId(),
+      startTime: cap.startTime,
+      endTime: cap.endTime,
+      text: cap.text,
+      language: language || 'en'
+    }));
+
+    await saveVideo(env, video);
+    return json({ success: true });
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
+
+// ==================== TRANSLATION ROUTES ====================
+router.post('/api/translate', async (req, env) => {
+  try {
+    const body = await req.json();
+    const { text, targetLang } = body;
+
+    const translation = await translateText(text, targetLang || 'uz');
+
+    return json({
+      text,
+      translation,
+      language: targetLang || 'uz'
+    });
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
+
+// ==================== WORD ROUTES ====================
+router.post('/api/words', async (req, env) => {
+  try {
+    const body = await req.json();
+    const { word, translation, videoId, context } = body;
+
+    const wordData = {
+      id: generateId(),
+      word,
+      translation,
+      videoId,
+      context,
+      createdAt: formatDate(),
+      reviewCount: 0,
+      lastReviewed: null,
+      difficulty: 1
+    };
+
+    await saveWord(env, wordData);
+    return json({ success: true, wordId: wordData.id });
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
+
+router.get('/api/words', async (req, env) => {
+  try {
+    const words = await getAllWords(env);
+    return json(words);
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
+
+router.post('/api/words/:wordId/review', async (req, env) => {
+  try {
+    const { wordId } = req.params;
+    const body = await req.json();
+    const { correct } = body;
+
+    const words = await getAllWords(env);
+    const word = words.find(w => w.id === wordId);
+
+    if (!word) {
+      return json({ error: 'Word not found' }, { status: 404 });
+    }
+
+    word.reviewCount++;
+    word.lastReviewed = formatDate();
+    if (!correct) word.difficulty++;
+
+    await updateWord(env, wordId, {
+      reviewCount: word.reviewCount,
+      lastReviewed: word.lastReviewed,
+      difficulty: word.difficulty
+    });
+
+    return json({ success: true });
+  } catch (err) {
+    return json({ error: err.message }, { status: 500 });
+  }
+});
+
+// ==================== VIDEO FILE SERVING ====================
+router.get('/videos/:videoId', async (req, env) => {
+  try {
+    const { videoId } = req.params;
+    const object = await env.VIDEO_BUCKET.get(`videos/${videoId}.mp4`);
+
+    if (!object) {
+      return new Response('Video not found', { status: 404 });
+    }
+
+    return new Response(object.body, {
+      headers: {
+        'Content-Type': 'video/mp4',
+        'Cache-Control': 'public, max-age=86400'
+      }
+    });
+  } catch (err) {
+    return new Response('Error fetching video', { status: 500 });
+  }
+});
+
+// ==================== STATIC FILES ====================
+router.get('/', () => {
+  return new Response(getIndexHTML(), {
+    headers: { 'Content-Type': 'text/html' }
+  });
+});
+
+router.get('/styles.css', () => {
+  return new Response(getStyles(), {
+    headers: { 'Content-Type': 'text/css' }
+  });
+});
+
+router.get('/app.js', () => {
+  return new Response(getAppJS(), {
+    headers: { 'Content-Type': 'application/javascript' }
+  });
+});
+
+// ==================== 404 HANDLER ====================
+router.all('*', () => {
+  return json({ error: 'Not Found' }, { status: 404 });
+});
+
+// ==================== MAIN HANDLER ====================
 export default {
-  async fetch(req, env) {
-    const url = new URL(req.url), p = url.pathname, m = req.method;
-    if (!p.startsWith("/api/")) {
-      return new Response(html, { headers: { "content-type": "text/html;charset=utf-8", "cache-control": "no-cache" } });
-    }
-    try {
-      await init(env);
-      let body = {};
-      if (m === "POST" || m === "PUT") { try { body = await req.json(); } catch (e) { body = {}; } }
-
-      if (p === "/api/register" && m === "POST") return json(await register(env, body));
-      if (p === "/api/login" && m === "POST") return json(await login(env, body));
-
-      const user = await authUser(req, env);
-      if (!user) throw new HttpError("Please sign in again", 401);
-
-      if (p === "/api/logout" && m === "POST") {
-        const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
-        await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(await sha(t)).run();
-        return json({ ok: true });
-      }
-      if (p === "/api/me" && m === "GET") return json({ user, stats: await stats(env, user.id) });
-
-      /* videos */
-      if (p === "/api/videos" && m === "POST") {
-        const key = clean(body.key, 200);
-        if (!key) throw new HttpError("Missing video key.");
-        await env.DB.prepare("INSERT INTO videos(user_id,vkey,kind,title,created) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(user_id,vkey) DO UPDATE SET created = excluded.created")
-          .bind(user.id, key, body.kind === "yt" ? "yt" : "file", clean(body.title, 120) || null, Date.now()).run();
-        return json({ stats: await stats(env, user.id) });
-      }
-
-      /* words */
-      if (p === "/api/words" && m === "GET") {
-        const { results } = await env.DB.prepare("SELECT " + WORD_COLS + " FROM words WHERE user_id = ?1 ORDER BY created DESC, id DESC").bind(user.id).all();
-        return json({ words: results.map(outWord) });
-      }
-      if (p === "/api/words" && m === "POST") return json(await saveWord(env, user.id, body));
-
-      const wm = p.match(/^\/api\/words\/(\d+)(?:\/(review|frames))?$/);
-      if (wm) {
-        const id = +wm[1], sub = wm[2];
-        if (!sub && m === "DELETE") {
-          await env.DB.prepare("DELETE FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).run();
-          return json({ stats: await stats(env, user.id) });
-        }
-        if (sub === "frames" && m === "GET") {
-          const r = await env.DB.prepare("SELECT frames FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          let frames = []; try { frames = JSON.parse((r && r.frames) || "[]"); } catch (e) {}
-          return json({ frames });
-        }
-        if (sub === "frames" && m === "PUT") {
-          const f = body.frames;
-          const ok = Array.isArray(f) && f.length >= 1 && f.length <= 4 && f.every((s) => typeof s === "string" && s.startsWith("data:image/jpeg;base64,") && s.length < 30000);
-          if (!ok) throw new HttpError("Bad frames.");
-          await env.DB.prepare("UPDATE words SET frames = ?1 WHERE id = ?2 AND user_id = ?3").bind(JSON.stringify(f), id, user.id).run();
-          return json({ ok: true });
-        }
-        if (sub === "review" && m === "POST") {
-          const g = [0, 1, 2].includes(+body.grade) ? +body.grade : 1;
-          const w = await env.DB.prepare("SELECT reps,ease,ivl FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          if (!w) throw new HttpError("Word not found.", 404);
-          const n = sched(w, g);
-          await env.DB.prepare("UPDATE words SET reps=?1, ease=?2, ivl=?3, due=?4, reviewed=reviewed+1 WHERE id=?5 AND user_id=?6").bind(n.reps, n.ease, n.ivl, n.due, id, user.id).run();
-          const row = await env.DB.prepare("SELECT " + WORD_COLS + " FROM words WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          return json({ word: outWord(row) });
-        }
-      }
-
-      /* AI */
-      if (p === "/api/transcribe" && m === "POST") {
-        if (!env.AI) throw new HttpError("Workers AI is not connected (binding AI).", 500);
-        const audio = String(body.audio || "");
-        if (!audio || audio.length > 4e6) throw new HttpError("Bad audio.");
-        const r = await env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, language: "en" });
-        let segments = Array.isArray(r.segments) ? r.segments : [];
-        if (!segments.length && r.text && r.text.trim()) segments = [{ start: 0, end: 30, text: r.text.trim() }];
-        return json({ segments });
-      }
-
-      if (p === "/api/yt" && m === "POST") {
-        if (!/^[A-Za-z0-9_-]{11}$/.test(body.id || "")) throw new HttpError("Bad video id");
-        try { return json({ segments: await ytCaptions(body.id) }); }
-        catch (e) { throw new HttpError("No captions: " + String(e.message).slice(0, 80), 422); }
-      }
-
-      if (p === "/api/translate" && m === "POST") {
-        const word = String(body.word || "").slice(0, 60);
-        const sentence = String(body.sentence || "").slice(0, 400);
-        const meaning = await translateWord(word, sentence);
-        return json({ meaning });
-      }
-
-      if (p === "/api/translate-lines" && m === "POST") {
-        const lines = (body.lines || []).slice(0, 40).map((l) => String(l).slice(0, 300));
-        const translated = await translateLines(lines);
-        return json({ lines: translated });
-      }
-
-      throw new HttpError("Not found", 404);
-    } catch (e) {
-      const status = e instanceof HttpError ? e.status : 500;
-      return json({ error: String((e && e.message) || e).slice(0, 200) }, status);
-    }
-  },
+  fetch: router.handle,
+  scheduled: async (event, env, ctx) => {
+    // Clean old data daily
+    const videos = await getAllVideos(env);
+    const oneMonthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const filtered = videos.filter(v => new Date(v.uploadedAt) > oneMonthAgo);
+    await env.VIDEOS.put('all_videos', JSON.stringify(filtered));
+  }
 };
+
+// ==================== HTML CONTENT ====================
+function getIndexHTML() {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎓 Video Learn Hub - Learn Languages from Videos</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <h1 class="logo">🎓 Video Learn Hub</h1>
+            <ul class="nav-links">
+                <li data-page="home" class="nav-item active">Home</li>
+                <li data-page="dictionary" class="nav-item">Dictionary</li>
+                <li data-page="flashcards" class="nav-item">Flashcards</li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        <div class="container">
+            <!-- HOME PAGE -->
+            <div id="home-page" class="page active">
+                <div class="upload-section">
+                    <h2>📹 Upload Video</h2>
+                    <input type="text" id="videoTitle" placeholder="Video title (optional)">
+                    <input type="file" id="videoFile" accept="video/*">
+                    <button id="uploadBtn" class="btn btn-primary">Upload</button>
+                    <p id="uploadStatus"></p>
+                </div>
+
+                <div class="videos-list">
+                    <h2>Your Videos</h2>
+                    <div id="videosList" class="grid"></div>
+                </div>
+            </div>
+
+            <!-- PLAYER PAGE -->
+            <div id="player-page" class="page">
+                <button class="back-btn" onclick="goHome()">← Back</button>
+                <div class="player-layout">
+                    <div class="video-section">
+                        <h2 id="videoTitle2"></h2>
+                        <video id="videoPlayer" width="100%" controls></video>
+                        <div class="captions-list">
+                            <h3>Captions</h3>
+                            <div id="captionsList"></div>
+                        </div>
+                    </div>
+                    <div class="translation-section">
+                        <div id="translationBox"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DICTIONARY PAGE -->
+            <div id="dictionary-page" class="page">
+                <h2>📚 Your Words Dictionary</h2>
+                <div class="controls">
+                    <input type="text" id="searchInput" placeholder="Search words..." class="search-input">
+                    <select id="sortSelect" class="sort-select">
+                        <option value="createdAt">Recently Added</option>
+                        <option value="difficulty">Difficulty</option>
+                        <option value="reviewCount">Review Count</option>
+                    </select>
+                </div>
+                <div class="stats">
+                    <div class="stat">
+                        <span>Total Words:</span>
+                        <strong id="totalWords">0</strong>
+                    </div>
+                    <div class="stat">
+                        <span>Total Reviews:</span>
+                        <strong id="totalReviews">0</strong>
+                    </div>
+                </div>
+                <div id="wordsList" class="words-table"></div>
+            </div>
+
+            <!-- FLASHCARDS PAGE -->
+            <div id="flashcards-page" class="page">
+                <h2>📚 Flashcard Quiz</h2>
+                <div class="progress-bar">
+                    <div id="progressBar" class="progress"></div>
+                </div>
+                <p id="progressText" class="progress-text">0 / 0</p>
+
+                <div class="flashcard-wrapper">
+                    <div id="flashcard" class="flashcard">
+                        <div class="flashcard-inner">
+                            <div class="flashcard-front">
+                                <p class="label">Guess the word</p>
+                                <h1 id="cardTranslation"></h1>
+                                <p class="hint">Click to reveal</p>
+                            </div>
+                            <div class="flashcard-back">
+                                <p class="label">Answer</p>
+                                <h1 id="cardWord"></h1>
+                                <p id="cardContext" class="context"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="stats-display">
+                    <div class="stat correct">✅ <span id="correctCount">0</span></div>
+                    <div class="stat incorrect">❌ <span id="incorrectCount">0</span></div>
+                </div>
+
+                <div class="button-group">
+                    <button id="prevBtn" class="btn btn-secondary">← Previous</button>
+                    <button id="wrongBtn" class="btn btn-danger">Don't Know ❌</button>
+                    <button id="correctBtn" class="btn btn-success">Got It ✅</button>
+                    <button id="skipBtn" class="btn btn-secondary">Skip →</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/app.js"></script>
+</body>
+</html>`;
+}
+
+function getStyles() {
+  return `* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    color: #333;
+}
+
+.navbar {
+    background: rgba(0, 0, 0, 0.8);
+    padding: 1rem 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.navbar .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.logo {
+    color: #fff;
+    font-size: 1.5rem;
+    font-weight: bold;
+}
+
+.nav-links {
+    display: flex;
+    list-style: none;
+    gap: 2rem;
+}
+
+.nav-item {
+    color: #ccc;
+    cursor: pointer;
+    transition: all 0.3s;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+}
+
+.nav-item:hover,
+.nav-item.active {
+    color: #fff;
+    background: rgba(102, 126, 234, 0.3);
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+.main-content {
+    padding: 2rem 0;
+    min-height: calc(100vh - 70px);
+}
+
+.page {
+    display: none;
+    background: white;
+    padding: 2rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.page.active {
+    display: block;
+}
+
+.upload-section {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 2rem;
+    border-radius: 12px;
+    margin-bottom: 2rem;
+    color: white;
+}
+
+.upload-section h2 {
+    margin-bottom: 1rem;
+}
+
+.upload-section input,
+.upload-section button {
+    width: 100%;
+    padding: 0.75rem;
+    margin-bottom: 1rem;
+    border: none;
+    border-radius: 6px;
+    font-size: 1rem;
+}
+
+.btn {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 1rem;
+    font-weight: bold;
+    transition: all 0.3s;
+}
+
+.btn-primary {
+    background: #667eea;
+    color: white;
+}
+
+.btn-primary:hover {
+    background: #764ba2;
+    transform: scale(1.05);
+}
+
+.btn-secondary {
+    background: #999;
+    color: white;
+}
+
+.btn-secondary:hover {
+    background: #777;
+}
+
+.btn-success {
+    background: #4caf50;
+    color: white;
+}
+
+.btn-success:hover {
+    background: #45a049;
+}
+
+.btn-danger {
+    background: #f44336;
+    color: white;
+}
+
+.btn-danger:hover {
+    background: #da190b;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1.5rem;
+}
+
+.video-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 12px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s;
+    color: white;
+}
+
+.video-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 12px 24px rgba(102, 126, 234, 0.3);
+}
+
+.video-thumbnail {
+    width: 100%;
+    aspect-ratio: 16/9;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.2);
+    font-size: 3rem;
+}
+
+.video-card h3 {
+    padding: 1rem;
+    font-size: 1.1rem;
+}
+
+.video-card p {
+    padding: 0 1rem 1rem;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.player-layout {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2rem;
+}
+
+.video-section video {
+    width: 100%;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+}
+
+.captions-list {
+    background: #f5f5f5;
+    padding: 1.5rem;
+    border-radius: 8px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.caption-item {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    background: white;
+    border-left: 4px solid #ddd;
+    cursor: pointer;
+    transition: all 0.3s;
+    border-radius: 4px;
+}
+
+.caption-item:hover {
+    background: #f0f0f0;
+    border-left-color: #667eea;
+}
+
+.caption-item.active {
+    background: #e8eaf6;
+    border-left-color: #667eea;
+    font-weight: bold;
+}
+
+.translation-section {
+    background: #f9f9f9;
+    padding: 1.5rem;
+    border-radius: 8px;
+}
+
+.caption-text,
+.translation-text {
+    font-size: 1.1rem;
+    line-height: 1.6;
+    color: #333;
+    padding: 1rem;
+    background: white;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+}
+
+.words-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.word-btn {
+    background: white;
+    border: 2px solid #ddd;
+    padding: 0.5rem 1rem;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.word-btn:hover {
+    border-color: #667eea;
+}
+
+.word-btn.selected {
+    background: #667eea;
+    color: white;
+}
+
+.controls {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+.search-input,
+.sort-select {
+    padding: 0.75rem;
+    border: 2px solid #ddd;
+    border-radius: 6px;
+    flex: 1;
+}
+
+.stats {
+    display: flex;
+    gap: 2rem;
+    margin-bottom: 2rem;
+}
+
+.stat {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 1rem 2rem;
+    border-radius: 8px;
+    flex: 1;
+}
+
+.words-table {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+table th {
+    padding: 1rem;
+    text-align: left;
+    background: #f5f5f5;
+    border-bottom: 2px solid #ddd;
+}
+
+table td {
+    padding: 1rem;
+    border-bottom: 1px solid #eee;
+}
+
+.progress-bar {
+    width: 100%;
+    height: 8px;
+    background: #eee;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+    overflow: hidden;
+}
+
+.progress {
+    height: 100%;
+    background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+}
+
+.flashcard-wrapper {
+    perspective: 1000px;
+    margin: 2rem 0;
+    min-height: 300px;
+    display: flex;
+    align-items: center;
+}
+
+.flashcard {
+    width: 100%;
+    height: 300px;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.6s;
+    transform-style: preserve-3d;
+}
+
+.flashcard.flipped {
+    transform: rotateY(180deg);
+}
+
+.flashcard-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    text-align: center;
+    transform-style: preserve-3d;
+}
+
+.flashcard-front,
+.flashcard-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 2rem;
+    border-radius: 12px;
+}
+
+.flashcard-front {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.flashcard-back {
+    background: linear-gradient(135deg, #764ba2 0%, #667eea 100%);
+    color: white;
+    transform: rotateY(180deg);
+}
+
+.flashcard h1 {
+    font-size: 2.5rem;
+    margin: 1rem 0;
+}
+
+.button-group {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.back-btn {
+    background: #667eea;
+    color: white;
+    border: none;
+    padding: 0.75rem 1.5rem;
+    border-radius: 6px;
+    cursor: pointer;
+    margin-bottom: 1.5rem;
+}
+
+@media (max-width: 768px) {
+    .player-layout {
+        grid-template-columns: 1fr;
+    }
+    .stats {
+        flex-direction: column;
+    }
+    .nav-links {
+        gap: 1rem;
+    }
+}`;
+}
+
+function getAppJS() {
+  return `const API_URL = 'https://your-workers-url.workers.dev';
+let currentPage = 'home';
+let currentVideo = null;
+let currentWordIndex = 0;
+let flashcardStats = { correct: 0, incorrect: 0 };
+let allWords = [];
+
+// ==================== PAGE NAVIGATION ====================
+document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', (e) => {
+        const page = e.target.dataset.page;
+        goToPage(page);
+    });
+});
+
+function goToPage(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+
+    const pageEl = document.getElementById(page + '-page');
+    const navItem = document.querySelector('[data-page="' + page + '"]');
+
+    if (pageEl) pageEl.classList.add('active');
+    if (navItem) navItem.classList.add('active');
+
+    currentPage = page;
+
+    if (page === 'home') loadVideos();
+    if (page === 'dictionary') loadDictionary();
+    if (page === 'flashcards') loadFlashcards();
+}
+
+function goHome() {
+    goToPage('home');
+}
+
+// ==================== VIDEO MANAGEMENT ====================
+document.getElementById('uploadBtn').addEventListener('click', uploadVideo);
+
+async function uploadVideo() {
+    const file = document.getElementById('videoFile').files[0];
+    const title = document.getElementById('videoTitle').value || 'Untitled';
+    const status = document.getElementById('uploadStatus');
+
+    if (!file) {
+        status.textContent = '❌ Please select a video file';
+        return;
+    }
+
+    status.textContent = '⏳ Uploading...';
+
+    try {
+        const formData = new FormData();
+        formData.append('video', file);
+        formData.append('title', title);
+
+        const res = await fetch(API_URL + '/api/videos/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        const data = await res.json();
+
+        if (data.success) {
+            status.textContent = '✅ Video uploaded successfully!';
+            document.getElementById('videoFile').value = '';
+            document.getElementById('videoTitle').value = '';
+            setTimeout(() => loadVideos(), 1000);
+        } else {
+            status.textContent = '❌ ' + (data.error || 'Upload failed');
+        }
+    } catch (err) {
+        status.textContent = '❌ Error: ' + err.message;
+    }
+}
+
+async function loadVideos() {
+    try {
+        const res = await fetch(API_URL + '/api/videos');
+        const videos = await res.json();
+
+        const list = document.getElementById('videosList');
+        list.innerHTML = '';
+
+        if (videos.length === 0) {
+            list.innerHTML = '<p style="grid-column: 1/-1; text-align: center; color: #999;">No videos yet. Upload one to get started!</p>';
+            return;
+        }
+
+        videos.forEach(video => {
+            const card = document.createElement('div');
+            card.className = 'video-card';
+            card.innerHTML = '<div class="video-thumbnail">▶️</div><h3>' + video.title + '</h3><p>' + new Date(video.uploadedAt).toLocaleDateString() + '</p>';
+            card.onclick = () => playVideo(video.id);
+            list.appendChild(card);
+        });
+    } catch (err) {
+        console.error('Error loading videos:', err);
+    }
+}
+
+function playVideo(videoId) {
+    currentVideo = videoId;
+
+    document.getElementById('home-page').classList.remove('active');
+    document.getElementById('player-page').classList.add('active');
+
+    fetch(API_URL + '/api/videos/' + videoId)
+        .then(r => r.json())
+        .then(video => {
+            document.getElementById('videoTitle2').textContent = video.title;
+            document.getElementById('videoPlayer').src = API_URL + '/videos/' + videoId;
+
+            const captionsList = document.getElementById('captionsList');
+            captionsList.innerHTML = '';
+
+            video.captions.forEach(cap => {
+                const item = document.createElement('div');
+                item.className = 'caption-item';
+                item.textContent = cap.text;
+                item.onclick = () => showCaption(cap);
+                captionsList.appendChild(item);
+            });
+        });
+}
+
+async function showCaption(caption) {
+    document.querySelectorAll('.caption-item').forEach(item => item.classList.remove('active'));
+    event.target.classList.add('active');
+
+    const res = await fetch(API_URL + '/api/translate', {
+        method: 'POST',
+        body: JSON.stringify({
+            text: caption.text,
+            targetLang: 'uz'
+        })
+    });
+
+    const data = await res.json();
+
+    const box = document.getElementById('translationBox');
+    box.innerHTML = '<div class="caption-display"><h3>Original</h3><p class="caption-text">' + caption.text + '</p></div><div class="translation-display"><h3>Translation</h3><p class="translation-text">' + data.translation + '</p><div class="words-grid">' + caption.text.split(/\\s+/).map((word, i) => '<button class="word-btn" onclick="addWord(\\'\\'' + word + '\\'\\')">' + word + '</button>').join('') + '</div></div>';
+}
+
+async function addWord(word) {
+    const res = await fetch(API_URL + '/api/translate', {
+        method: 'POST',
+        body: JSON.stringify({ text: word, targetLang: 'uz' })
+    });
+
+    const data = await res.json();
+
+    await fetch(API_URL + '/api/words', {
+        method: 'POST',
+        body: JSON.stringify({
+            word,
+            translation: data.translation,
+            videoId: currentVideo,
+            context: ''
+        })
+    });
+
+    alert('Word added to dictionary!');
+}
+
+// ==================== DICTIONARY ====================
+async function loadDictionary() {
+    const res = await fetch(API_URL + '/api/words');
+    allWords = await res.json();
+
+    document.getElementById('totalWords').textContent = allWords.length;
+    document.getElementById('totalReviews').textContent = allWords.reduce((sum, w) => sum + w.reviewCount, 0);
+
+    renderDictionary();
+}
+
+function renderDictionary() {
+    const search = document.getElementById('searchInput').value.toLowerCase();
+    const sort = document.getElementById('sortSelect').value;
+
+    let filtered = allWords.filter(w =>
+        w.word.toLowerCase().includes(search) ||
+        w.translation.toLowerCase().includes(search)
+    );
+
+    filtered.sort((a, b) => {
+        if (sort === 'difficulty') return (b.difficulty || 1) - (a.difficulty || 1);
+        if (sort === 'reviewCount') return b.reviewCount - a.reviewCount;
+        return new Date(b.createdAt) - new Date(a.createdAt);
+    });
+
+    const list = document.getElementById('wordsList');
+    list.innerHTML = '<table><thead><tr><th>Word</th><th>Translation</th><th>Reviews</th></tr></thead><tbody>' + filtered.map(w => '<tr><td>' + w.word + '</td><td>' + w.translation + '</td><td>' + w.reviewCount + '</td></tr>').join('') + '</tbody></table>';
+}
+
+document.getElementById('searchInput').addEventListener('input', renderDictionary);
+document.getElementById('sortSelect').addEventListener('change', renderDictionary);
+
+// ==================== FLASHCARDS ====================
+async function loadFlashcards() {
+    const res = await fetch(API_URL + '/api/words');
+    allWords = await res.json();
+
+    if (allWords.length === 0) {
+        document.getElementById('translationBox').innerHTML = '<p>No words to practice. Add words from videos first!</p>';
+        return;
+    }
+
+    allWords.sort((a, b) => (b.difficulty || 1) - (a.difficulty || 1));
+    currentWordIndex = 0;
+    flashcardStats = { correct: 0, incorrect: 0 };
+    showFlashcard();
+}
+
+function showFlashcard() {
+    if (allWords.length === 0) return;
+
+    const word = allWords[currentWordIndex];
+    const progress = ((currentWordIndex + 1) / allWords.length) * 100;
+
+    document.getElementById('progressBar').style.width = progress + '%';
+    document.getElementById('progressText').textContent = (currentWordIndex + 1) + ' / ' + allWords.length;
+    document.getElementById('cardTranslation').textContent = word.translation;
+    document.getElementById('cardWord').textContent = word.word;
+    document.getElementById('cardContext').textContent = '"' + word.context + '"';
+    document.getElementById('correctCount').textContent = flashcardStats.correct;
+    document.getElementById('incorrectCount').textContent = flashcardStats.incorrect;
+
+    document.getElementById('flashcard').classList.remove('flipped');
+}
+
+document.getElementById('flashcard').addEventListener('click', () => {
+    document.getElementById('flashcard').classList.toggle('flipped');
+});
+
+document.getElementById('correctBtn').addEventListener('click', async () => {
+    const word = allWords[currentWordIndex];
+    await fetch(API_URL + '/api/words/' + word.id + '/review', {
+        method: 'POST',
+        body: JSON.stringify({ correct: true })
+    });
+    flashcardStats.correct++;
+    nextFlashcard();
+});
+
+document.getElementById('wrongBtn').addEventListener('click', async () => {
+    const word = allWords[currentWordIndex];
+    await fetch(API_URL + '/api/words/' + word.id + '/review', {
+        method: 'POST',
+        body: JSON.stringify({ correct: false })
+    });
+    flashcardStats.incorrect++;
+    nextFlashcard();
+});
+
+document.getElementById('skipBtn').addEventListener('click', nextFlashcard);
+
+document.getElementById('prevBtn').addEventListener('click', () => {
+    if (currentWordIndex > 0) {
+        currentWordIndex--;
+        showFlashcard();
+    }
+});
+
+function nextFlashcard() {
+    if (currentWordIndex < allWords.length - 1) {
+        currentWordIndex++;
+        showFlashcard();
+    } else {
+        alert('Quiz finished!\\nCorrect: ' + flashcardStats.correct + '\\nIncorrect: ' + flashcardStats.incorrect);
+        loadFlashcards();
+    }
+}
+
+// Initialize
+loadVideos();`;
+}
