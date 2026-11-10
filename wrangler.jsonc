@@ -1,13 +1,47 @@
 {
   "name": "thebestlearning",
-  "main": "worker.js",
-  "compatibility_date": "2025-06-01",
-  "ai": { "binding": "AI" },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "thebestlearning",
-      "database_id": "85758481-04ee-4148-bfc5-948c83c044de"
+  "type": "javascript",
+  "account_id": "",
+  "workers_dev": true,
+  "route": "",
+  "zone_id": "",
+  "env": {
+    "production": {
+      "name": "thebestlearning",
+      "route": "thebestlearning.sarvarbeknozimjonov.workers.dev/*",
+      "zone_id": ""
     }
-  ]
+  },
+  "build": {
+    "command": "",
+    "cwd": "",
+    "watch_paths": []
+  },
+  "vars": {
+    "ENVIRONMENT": "development"
+  },
+  "kv_namespaces": [
+    { "binding": "VIDEOS", "id": "", "preview_id": "" },
+    { "binding": "WORDS", "id": "", "preview_id": "" }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "VIDEO_BUCKET",
+      "bucket_name": "video-learn-hub",
+      "preview_bucket_name": "video-learn-hub-preview"
+    }
+  ],
+  "services": [
+    {
+      "binding": "AUTH_SERVICE",
+      "service": "auth-service",
+      "environment": "production"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 0 * * *"]
+  },
+  "observability": {
+    "enabled": true
+  }
 }
