@@ -261,79 +261,200 @@ async function gemini(env, system, user, max = 1000, ms = 9000) {
   throw err || new Error("AI error");
 }
 
-const SYS_WORD = "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.";
-// Uzbek meaning of one word, as used in its sentence. Cached. Gemini first; if Gemini fails, Workers AI is the backup.
-async function translateWord(env, word, sentence) {
-  word = word.toLowerCase();
-  const key = await ck("w", word, sentence);
+// Smart contextual English -> Uzbek translator (v3).
+// The versioned cache keys intentionally avoid reusing older, low-quality translations.
+const SYS_WORD = `You are an expert English-to-Uzbek (Latin script) translator and English language teacher.
+Translate the SELECTED WORD or expression according to its exact meaning in the FULL SENTENCE.
+
+Rules:
+- Context is more important than the first dictionary meaning.
+- Detect phrasal verbs (give up, look after), idioms, collocations and multi-word expressions.
+- If the selected word belongs to a phrasal verb or fixed expression, translate the WHOLE expression and identify it.
+- Identify the selected word's part of speech and base/dictionary form (lemma). Preserve tense/person in the Uzbek translation where natural.
+- Do not translate names, filler words or grammatical words unnaturally; explain their role briefly when needed.
+- Use natural, fluent Uzbek in Latin script. Write Uzbek apostrophes as o‘ and g‘.
+- Do not invent context. If the sentence is insufficient, say so in the explanation and lower confidence.
+- Give alternatives only when they are genuinely plausible in this context, not a list of unrelated dictionary meanings.
+- Examples must be short, natural and correctly translated.
+
+Return ONLY valid JSON with exactly these keys:
+{
+  "translation": "the best contextual Uzbek meaning",
+  "lemma": "English base form",
+  "part_of_speech": "Uzbek grammatical label",
+  "pronunciation": "simple readable pronunciation, or empty string",
+  "expression": "the full phrasal verb/idiom/collocation if relevant, otherwise empty string",
+  "explanation": "one short Uzbek explanation of why this meaning fits the sentence",
+  "alternatives": ["up to 2 context-relevant Uzbek alternatives"],
+  "examples": [{"english": "short English example", "uzbek": "natural Uzbek translation"}],
+  "confidence": "high, medium, or low"
+}
+Keep translation concise. Provide at most 2 examples. Do not include Markdown or text outside JSON.`;
+
+function parseJsonObject(text) {
+  const raw = String(text || "").trim();
+  const a = raw.indexOf("{");
+  const b = raw.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(raw.slice(a, b + 1)); } catch (e) { return null; }
+}
+
+function normalizeWordDetails(obj, word, rawText = "") {
+  const raw = String(rawText || "").trim();
+  const fallback = (/^[{[]/.test(raw) ? "" : clean(raw, 100)).replace(/^['"“”\s]+|['"“”\s]+$/g, "");
+  const translation = clean(obj && (obj.translation || obj.meaning), 100) || fallback;
+  if (!translation) return null;
+  const examples = Array.isArray(obj && obj.examples) ? obj.examples.slice(0, 2).map((x) => ({
+    english: clean(x && (x.english || x.en), 180),
+    uzbek: clean(x && (x.uzbek || x.uz), 180)
+  })).filter((x) => x.english && x.uzbek) : [];
+  const alternatives = Array.isArray(obj && obj.alternatives)
+    ? obj.alternatives.map((x) => clean(x, 80)).filter(Boolean).slice(0, 2) : [];
+  const confidence = ["high", "medium", "low"].includes(String(obj && obj.confidence).toLowerCase())
+    ? String(obj.confidence).toLowerCase() : "medium";
+  return {
+    translation,
+    lemma: clean(obj && obj.lemma, 60) || clean(word, 60),
+    part_of_speech: clean(obj && obj.part_of_speech, 50),
+    pronunciation: clean(obj && obj.pronunciation, 80),
+    expression: clean(obj && obj.expression, 100),
+    explanation: clean(obj && obj.explanation, 300),
+    alternatives,
+    examples,
+    confidence
+  };
+}
+
+// Returns the full smart-translation object. Cache format is JSON and is isolated from old cache entries.
+async function translateWordDetails(env, word, sentence) {
+  word = clean(word, 60);
+  sentence = clean(sentence, 600);
+  if (!word) throw new HttpError("Choose an English word first.");
+  if (!sentence) sentence = word;
+  const key = await ck("wd3", word.toLowerCase(), sentence.toLowerCase());
   const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
-  if (hit) return hit;
-  const usr = "Word: " + word + "\nSentence: " + sentence;
-  let err;
+  if (hit) {
+    try {
+      const cached = normalizeWordDetails(JSON.parse(hit), word);
+      if (cached) return cached;
+    } catch (e) {}
+  }
+
+  const userPrompt = `Selected text: ${word}\nFull sentence: ${sentence}\n\nTranslate the selected text as it is used here. If it is part of a phrasal verb, idiom or fixed expression, identify and translate that expression. Return the required JSON.`;
+  let lastError = null;
   try {
-    const text = clean(await gemini(env, SYS_WORD, usr, 100), 60).replace(/^["“”\s]+|["“”.\s]+$/g, "");
-    if (text) { await cachePut(env, [[key, text]]).catch(() => {}); return text; }
-  } catch (e) { err = e; }
+    const raw = await gemini(env, SYS_WORD, userPrompt, 500, 14000);
+    const details = normalizeWordDetails(parseJsonObject(raw), word, raw);
+    if (details) {
+      await cachePut(env, [[key, JSON.stringify(details)]]).catch(() => {});
+      return details;
+    }
+    lastError = new Error("The translator returned an unreadable answer. Please tap the word again.");
+  } catch (e) { lastError = e; }
+
+  // Workers AI is a fallback if Gemini is unavailable. Keep the response useful even if it returns plain text.
   if (env.AI) {
     for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"]) {
       try {
-        const r = await env.AI.run(model, { messages: [{ role: "system", content: SYS_WORD }, { role: "user", content: usr }], max_tokens: 40 });
-        const t = String((r && r.response) || "").split("\n")[0].replace(/^["“”\s]+|["“”.\s]+$/g, "").slice(0, 60);
-        if (t) return t;
-      } catch (e2) {}
+        const r = await env.AI.run(model, {
+          messages: [{ role: "system", content: SYS_WORD }, { role: "user", content: userPrompt }],
+          max_tokens: 500
+        });
+        const raw = String((r && r.response) || "");
+        const details = normalizeWordDetails(parseJsonObject(raw), word, raw);
+        if (details) {
+          await cachePut(env, [[key, JSON.stringify(details)]]).catch(() => {});
+          return details;
+        }
+      } catch (e) {}
     }
   }
-  throw err || new Error("Translation failed.");
+  throw lastError || new Error("Translation failed.");
+}
+
+// Backward-compatible helper for existing code that only needs a short Uzbek meaning.
+async function translateWord(env, word, sentence) {
+  return (await translateWordDetails(env, word, sentence)).translation;
 }
 
 const STOP = new Set("the a an and or of to in on at is are was were be been i you he she it we they me my your his her our their this that do does did for with as by not no so if but".split(" "));
 // All meaningful words of one subtitle line in ONE request, so the next taps in that line are instant.
 async function translateWords(env, sentence) {
-  const words = [...new Set(sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [])].filter((w) => !STOP.has(w) && w.length > 1).slice(0, 24);
+  sentence = clean(sentence, 600);
+  const words = [...new Set(sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [])]
+    .filter((w) => !STOP.has(w) && w.length > 1).slice(0, 32);
   if (!words.length) return {};
-  const keys = await Promise.all(words.map((w) => ck("w", w, sentence)));
+  const keys = await Promise.all(words.map((w) => ck("w3", w, sentence.toLowerCase())));
   const hits = await cacheGet(env, keys).catch(() => ({}));
   const out = {}, todo = [];
-  words.forEach((w, i) => (hits[keys[i]] ? (out[w] = hits[keys[i]]) : todo.push(w)));
+  words.forEach((w, i) => {
+    const value = hits[keys[i]];
+    if (value) out[w] = value;
+    else todo.push(w);
+  });
   if (todo.length) {
-    const txt = await gemini(
-      env,
-      "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given an English sentence and a list of words from it, reply with ONLY a JSON object that maps each listed word to its Uzbek meaning as used in that sentence (1 to 4 words each). No markdown, no extra keys.",
-      "Sentence: " + sentence + "\nWords: " + JSON.stringify(todo),
-      800
-    );
-    let obj = {};
-    try { obj = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1)); } catch (e) {}
-    const put = [];
+    const system = `You are an expert English-Uzbek contextual translator. For every listed target word, infer its exact meaning from the complete sentence. Detect phrasal verbs, idioms and fixed expressions; do not use an unrelated dictionary meaning. Use natural Uzbek Latin script with o‘ and g‘. Return ONLY a valid JSON object mapping every exact lowercase target word to a concise Uzbek meaning (1-6 words). Include every target key; no extra keys or markdown.`;
+    let obj = null;
+    try {
+      const txt = await gemini(env, system,
+        "Full sentence: " + sentence + "\nTarget words: " + JSON.stringify(todo), 1200, 14000);
+      obj = parseJsonObject(txt);
+    } catch (e) {}
+    const put = [], missing = [];
     for (const w of todo) {
-      const v = clean(obj && obj[w], 60);
-      if (v) { out[w] = v; put.push([keys[words.indexOf(w)], v]); }
+      const v = clean(obj && obj[w], 100);
+      if (v) {
+        out[w] = v;
+        put.push([keys[words.indexOf(w)], v]);
+      } else missing.push(w);
     }
     await cachePut(env, put).catch(() => {});
+    // Retry missing words individually so one malformed/missing JSON field does not silently lose a translation.
+    for (const w of missing.slice(0, 8)) {
+      try {
+        const v = await translateWord(env, w, sentence);
+        if (v) {
+          out[w] = v;
+          await cachePut(env, [[keys[words.indexOf(w)], v]]).catch(() => {});
+        }
+      } catch (e) {}
+    }
   }
   return out;
 }
 
 // Whole subtitle lines. Lines that were translated before come from the cache.
 async function translateLines(env, lines) {
-  const keys = await Promise.all(lines.map((l) => ck("l", l)));
+  const keys = await Promise.all(lines.map((l) => ck("l3", l)));
   const hits = await cacheGet(env, keys).catch(() => ({}));
   const out = lines.map((l, i) => hits[keys[i]] || "");
   const idx = out.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-  if (idx.length) {
-    const txt = await gemini(
-      env,
-      "Translate each English subtitle line into natural Uzbek (Latin script, use o‘ and g‘). Reply with ONLY a JSON array of strings, same length and order as the input. No markdown.",
-      JSON.stringify(idx.map((i) => lines[i])),
-      3000
-    );
-    let arr = [];
-    try { arr = JSON.parse(txt.slice(txt.indexOf("["), txt.lastIndexOf("]") + 1)); } catch (e) {}
-    const put = [];
-    if (Array.isArray(arr) && arr.length === idx.length) {
-      idx.forEach((li, k) => { const v = clean(arr[k], 400); if (v) { out[li] = v; put.push([keys[li], v]); } });
+  // Smaller batches improve JSON reliability and reduce truncation on long subtitle selections.
+  for (let offset = 0; offset < idx.length; offset += 10) {
+    const batch = idx.slice(offset, offset + 10);
+    try {
+      const txt = await gemini(
+        env,
+        `Translate English subtitle lines into fluent, natural Uzbek (Latin script; use o‘ and g‘). Preserve the original meaning, tone, negation, names and speaker intent. Translate idioms and phrasal verbs by meaning, not word-for-word. Do not add explanations. Return ONLY a valid JSON array of Uzbek strings in exactly the same order and length as the input.`,
+        JSON.stringify(batch.map((i) => lines[i])),
+        1800,
+        14000
+      );
+      let arr = null;
+      const a = txt.indexOf("[");
+      const b = txt.lastIndexOf("]");
+      if (a >= 0 && b > a) { try { arr = JSON.parse(txt.slice(a, b + 1)); } catch (e) {} }
+      if (Array.isArray(arr) && arr.length === batch.length) {
+        const put = [];
+        batch.forEach((li, k) => {
+          const v = clean(arr[k], 500);
+          if (v) { out[li] = v; put.push([keys[li], v]); }
+        });
+        await cachePut(env, put).catch(() => {});
+      }
+    } catch (e) {
+      // Keep failed lines empty; the client can retry without receiving a misleading translation.
     }
-    await cachePut(env, put).catch(() => {});
   }
   return out;
 }
@@ -586,8 +707,11 @@ export default {
       }
 
       if (p === "/api/translate" && m === "POST") {
-        const word = String(body.word || "").slice(0, 60), sentence = String(body.sentence || "").slice(0, 400);
-        return json({ meaning: await translateWord(env, word, sentence) });
+        const word = String(body.word || "").slice(0, 60);
+        const sentence = String(body.sentence || "").slice(0, 600);
+        const details = await translateWordDetails(env, word, sentence);
+        // `meaning` is retained for compatibility with the current index.html frontend.
+        return json({ meaning: details.translation, details });
       }
 
       if (p === "/api/translate-words" && m === "POST") {
@@ -595,7 +719,7 @@ export default {
       }
 
       if (p === "/api/translate-lines" && m === "POST") {
-        const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 30).map((l) => clean(l, 300)).filter(Boolean);
+        const lines = (Array.isArray(body.lines) ? body.lines : []).slice(0, 30).map((l) => clean(l, 500)).filter(Boolean);
         return json({ lines: lines.length ? await translateLines(env, lines) : [] });
       }
 
