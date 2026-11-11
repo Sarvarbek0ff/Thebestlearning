@@ -1,4 +1,4 @@
-Import html from "./index.html";
+import html from "./index.html";
 
 /* =====================================================================
    TheBestLearning – Cloudflare Worker
@@ -606,4 +606,3 @@ export default {
     }
   },
 };
-Mana worker.js o
