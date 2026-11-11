@@ -1,4 +1,4 @@
-import html from "./index.html";
+Import html from "./index.html";
 
 /* =====================================================================
    TheBestLearning – Cloudflare Worker
@@ -130,7 +130,7 @@ async function login(env, b) {
   if (!EMAIL.test(email) || !pw) throw new HttpError("Enter your email and password.");
   const u = await env.DB.prepare("SELECT id,name,email,salt,hash FROM users WHERE email = ?1").bind(email).first();
   const bad = new HttpError("Wrong email or password.", 401);
-  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; }
+  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; } // same timing for unknown emails
   if (!same(await hashPw(pw, u.salt), u.hash)) throw bad;
   await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
   return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
@@ -147,6 +147,7 @@ const outCard = (r) => ({
   reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created, state: stateOf(r),
 });
 
+// grade: 0 = Again, 1 = Good, 2 = Easy  (same formula is used in the browser for the button labels)
 function sched(w, g) {
   let { reps, ease, ivl } = w;
   const now = Date.now();
@@ -166,6 +167,8 @@ async function newDeck(env, uid, raw) {
   return await env.DB.prepare("INSERT INTO decks(user_id,name,created) VALUES(?1,?2,?3) RETURNING id,name,created").bind(uid, name, Date.now()).first();
 }
 
+// One saved word = one "note": card 1 (English -> Uzbek) and, for type "rev", card 2 (Uzbek -> English).
+// "Words saved" counts the dir=0 cards, so a reversed word is still counted once.
 async function saveNote(env, uid, b) {
   const deck = await env.DB.prepare("SELECT id FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();
   if (!deck) throw new HttpError("Choose a deck first.");
@@ -189,7 +192,7 @@ async function saveNote(env, uid, b) {
   return { id: main.id, stats: await stats(env, uid) };
 }
 
-/* ---------- cache ---------- */
+/* ---------- cache (translations and YouTube captions are shared by all users) ---------- */
 const ck = async (kind, a, b = "") => kind + ":" + (await sha(String(a) + "\n" + b)).slice(0, 40);
 async function cacheGet(env, keys) {
   const out = {};
@@ -208,8 +211,9 @@ async function cachePut(env, pairs) {
 
 /* ---------- AI helpers ---------- */
 const GEM_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
+// "Thinking" makes Gemini slow and word translation does not need it. Models differ in how it is switched off.
 const GEM_THINK = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null];
-let gemOk = null;
+let gemOk = null; // the model + switch that worked last time in this isolate
 
 async function gemCall(env, model, think, system, user, max, ms) {
   const gc = { maxOutputTokens: Math.max(max, 2000) };
@@ -236,7 +240,6 @@ async function gemCall(env, model, think, system, user, max, ms) {
   const msg = (j && j.error && j.error.message) || "AI error " + r.status;
   throw Object.assign(new Error(r.status === 429 ? "The translator is busy. Wait a few seconds and tap again." : msg), { gem: r.status });
 }
-
 async function gemini(env, system, user, max = 1000, ms = 9000) {
   const run = async (m, t) => { const text = await gemCall(env, m, t, system, user, max, ms); gemOk = { m, t }; return text; };
   if (gemOk) {
@@ -249,9 +252,9 @@ async function gemini(env, system, user, max = 1000, ms = 9000) {
       try { return await run(m, t); }
       catch (e) {
         err = e;
-        if (e.gem === 404) break;
-        if (e.gem === 400 && t && /think/i.test(e.message)) continue;
-        throw e;
+        if (e.gem === 404) break;                                   // unknown model name: try the next model
+        if (e.gem === 400 && t && /think/i.test(e.message)) continue; // this model wants another thinking switch
+        throw e;                                                    // busy, timeout, bad key ...: report it
       }
     }
   }
@@ -259,6 +262,7 @@ async function gemini(env, system, user, max = 1000, ms = 9000) {
 }
 
 const SYS_WORD = "You translate English words into Uzbek (Latin script, use o‘ and g‘). Given a word and the sentence it appears in, reply with ONLY the Uzbek meaning of that word as used in that sentence: 1 to 4 words, no explanation, no quotes.";
+// Uzbek meaning of one word, as used in its sentence. Cached. Gemini first; if Gemini fails, Workers AI is the backup.
 async function translateWord(env, word, sentence) {
   word = word.toLowerCase();
   const key = await ck("w", word, sentence);
@@ -283,6 +287,7 @@ async function translateWord(env, word, sentence) {
 }
 
 const STOP = new Set("the a an and or of to in on at is are was were be been i you he she it we they me my your his her our their this that do does did for with as by not no so if but".split(" "));
+// All meaningful words of one subtitle line in ONE request, so the next taps in that line are instant.
 async function translateWords(env, sentence) {
   const words = [...new Set(sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [])].filter((w) => !STOP.has(w) && w.length > 1).slice(0, 24);
   if (!words.length) return {};
@@ -309,6 +314,7 @@ async function translateWords(env, sentence) {
   return out;
 }
 
+// Whole subtitle lines. Lines that were translated before come from the cache.
 async function translateLines(env, lines) {
   const keys = await Promise.all(lines.map((l) => ck("l", l)));
   const hits = await cacheGet(env, keys).catch(() => ({}));
@@ -332,9 +338,9 @@ async function translateLines(env, lines) {
   return out;
 }
 
-/* ---------- YouTube captions (YANGILANDI) ---------- */
+/* ---------- YouTube captions ---------- */
 const tsec = (s) => { const p = String(s).replace(",", ".").split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
-
+// short cues -> sentence-sized caption lines
 function mergeCues(cues) {
   const out = [];
   let cur = null;
@@ -348,33 +354,9 @@ function mergeCues(cues) {
   if (cur) out.push(cur);
   return out;
 }
-
-function parseXmlTimedtext(xmlText) {
-  const cues = [];
-  const matches = xmlText.matchAll(/<text\s+start="([\d.]+)"(?:\s+dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/gi);
-  for (const m of matches) {
-    const start = parseFloat(m[1]);
-    const dur = m[2] ? parseFloat(m[2]) : 2.0;
-    const text = m[3]
-      .replace(/<[^>]+>/g, "")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/&#x27;/g, "'")
-      .replace(/\n/g, " ")
-      .trim();
-    if (text) cues.push({ start, end: start + dur, text });
-  }
-  return mergeCues(cues);
-}
-
+// WebVTT, SRT or TTML text -> caption lines
 function parseCaptionText(raw) {
   const t = String(raw).replace(/^﻿/, "").replace(/\r/g, "");
-  if (t.includes("<text ")) {
-    return parseXmlTimedtext(t);
-  }
   const cues = [];
   if (/<tt[\s>]/.test(t)) {
     for (const m of t.matchAll(/<p [^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/p>/g)) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: m[3].replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "") });
@@ -386,7 +368,7 @@ function parseCaptionText(raw) {
       const m = lines[k].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
       if (!m) continue;
       const own = lines.slice(k + 1).map((l) => l.replace(/<[^>]+>/g, "").trim()).filter(Boolean);
-      const fresh = own.filter((l) => !prev.includes(l));
+      const fresh = own.filter((l) => !prev.includes(l)); // auto captions repeat the previous line
       prev = own;
       if (fresh.length) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: fresh.join(" ") });
     }
@@ -398,42 +380,14 @@ function parseCaptionText(raw) {
 }
 
 const YT_CLIENTS = [
-  { ctx: { clientName: "TVHTML5", clientVersion: "7.20230405.08.01", hl: "en", gl: "US" }, ua: "Mozilla/5.0 (SmartHub; SMART-TV; U; Linux/SmartTV) AppleWebKit/537.42 TV Safari/537.42", n: 7 },
-  { ctx: { clientName: "WEB_EMBEDDED_PLAYER", clientVersion: "1.20240308.00.00", hl: "en", gl: "US" }, ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36", n: 56 },
+  { ctx: { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en", gl: "US" }, ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", n: 28 },
   { ctx: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en", gl: "US" }, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", n: 3 },
   { ctx: { clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en", gl: "US" }, ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", n: 5 },
-  { ctx: { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en", gl: "US" }, ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", n: 28 },
 ];
 const tmo = (ms) => AbortSignal.timeout(ms);
 const isEn = (x) => /^en/i.test(x || "");
 
-async function directTimedtext(id) {
-  const langs = ["en", "en-US", "en-GB"];
-  for (const l of langs) {
-    try {
-      const url = `https://www.youtube.com/api/timedtext?v=${id}&lang=${l}`;
-      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36" }, signal: tmo(5000) });
-      const txt = await res.text();
-      if (txt && txt.includes("<text ")) {
-        const cues = parseXmlTimedtext(txt);
-        if (cues && cues.length) return cues;
-      }
-    } catch (e) {}
-  }
-  for (const l of langs) {
-    try {
-      const url = `https://www.youtube.com/api/timedtext?v=${id}&lang=${l}&kind=asr`;
-      const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36" }, signal: tmo(5000) });
-      const txt = await res.text();
-      if (txt && txt.includes("<text ")) {
-        const cues = parseXmlTimedtext(txt);
-        if (cues && cues.length) return cues;
-      }
-    } catch (e) {}
-  }
-  return null;
-}
-
+// The list of caption tracks of a YouTube video. Every failure reason is collected in `why` so the page can show it.
 async function ytTracks(id, why) {
   for (const c of YT_CLIENTS) {
     try {
@@ -459,21 +413,9 @@ async function ytTracks(id, why) {
   return null;
 }
 
-const PIPED = [
-  "https://api.piped.yt",
-  "https://pipedapi.mha.fi",
-  "https://pipedapi.tokhmi.xyz",
-  "https://pipedapi.adminforge.de",
-  "https://piped-api.garudalinux.org"
-];
-const INVIDIOUS = [
-  "https://inv.nadeko.net",
-  "https://yewtu.be",
-  "https://invidious.drgns.space",
-  "https://vid.puffyan.us",
-  "https://inv.tux.pizza"
-];
-
+// Free public mirrors of YouTube (they come and go) and, if you add a SUPADATA_API_KEY secret, the Supadata service.
+const PIPED = ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"];
+const INVIDIOUS = ["https://inv.nadeko.net", "https://yewtu.be"];
 async function pipedCaps(h, id) {
   const j = await (await fetch(h + "/streams/" + id, { signal: tmo(5000) })).json();
   const subs = (j && j.subtitles) || [];
@@ -500,36 +442,18 @@ async function supadataCaps(env, id) {
 async function ytCaptions(env, id) {
   const why = [];
   let segs = null;
-
-  try {
-    segs = await directTimedtext(id);
-  } catch (e) {}
-
-  if (!segs || !segs.length) {
-    const tracks = await ytTracks(id, why);
-    if (tracks) {
-      const t = tracks.find((x) => isEn(x.languageCode) && x.kind !== "asr") || tracks.find((x) => isEn(x.languageCode));
-      if (!t) why.push("no English captions on this video");
-      else {
-        try {
-          const reqUrl = t.baseUrl.includes("fmt=json3") ? t.baseUrl : t.baseUrl + "&fmt=json3";
-          const res = await fetch(reqUrl, {
-            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36" },
-            signal: tmo(8000)
-          });
-          const textResp = await res.text();
-          if (textResp.trim().startsWith("<")) {
-            segs = parseCaptionText(textResp);
-          } else {
-            const j = JSON.parse(textResp);
-            segs = mergeCues((j.events || []).filter((ev) => ev.segs).map((ev) => ({ start: ev.tStartMs / 1000, end: (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000, text: ev.segs.map((x) => x.utf8).join("") })));
-          }
-        } catch (e) { why.push("caption file: " + String((e && e.message) || e).slice(0, 40)); }
-        if (!segs || !segs.length) why.push("YouTube sent an empty caption file");
-      }
+  const tracks = await ytTracks(id, why);
+  if (tracks) {
+    const t = tracks.find((x) => isEn(x.languageCode) && x.kind !== "asr") || tracks.find((x) => isEn(x.languageCode));
+    if (!t) why.push("no English captions on this video");
+    else {
+      try {
+        const j = await (await fetch(t.baseUrl + "&fmt=json3", { signal: tmo(8000) })).json();
+        segs = mergeCues((j.events || []).filter((ev) => ev.segs).map((ev) => ({ start: ev.tStartMs / 1000, end: (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000, text: ev.segs.map((x) => x.utf8).join("") })));
+      } catch (e) { why.push("caption file: " + String((e && e.message) || e).slice(0, 40)); }
+      if (!segs || !segs.length) why.push("YouTube sent an empty caption file");
     }
   }
-
   if (!segs || !segs.length) {
     const jobs = PIPED.map((h) => pipedCaps(h, id)).concat(INVIDIOUS.map((h) => invidiousCaps(h, id)));
     if (env.SUPADATA_API_KEY) jobs.unshift(supadataCaps(env, id));
@@ -615,7 +539,7 @@ export default {
         }
       }
 
-      /* saved captions */
+      /* saved captions: a long podcast is transcribed once, and an interrupted job can continue */
       if (p === "/api/captions" && m === "GET") {
         const key = clean(url.searchParams.get("key"), 200);
         const r = key ? await env.DB.prepare("SELECT data,upto,total,done FROM caps WHERE user_id = ?1 AND vkey = ?2").bind(user.id, key).first() : null;
@@ -682,3 +606,4 @@ export default {
     }
   },
 };
+Mana worker.js o
