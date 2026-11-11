@@ -75,9 +75,16 @@ const SCHEMA = [
 ];
 
 let ready = null;
-function init(env) {
+async function init(env) {
   if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
-  if (!ready) ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).catch((e) => { ready = null; throw e; });
+  if (!ready) {
+    ready = (async () => {
+      await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+      // Avvalgi ma'lumotlar bazasida ustunlar bo'lmasa, avtomatik qo'shish (Auto-migration)
+      try { await env.DB.prepare("ALTER TABLE words ADD COLUMN deck TEXT DEFAULT 'Asosiy'").run(); } catch (e) {}
+      try { await env.DB.prepare("ALTER TABLE words ADD COLUMN card_type TEXT DEFAULT '1'").run(); } catch (e) {}
+    })();
+  }
   return ready;
 }
 
@@ -173,11 +180,14 @@ async function saveWord(env, uid, b) {
 
 /* ---------- AI helpers ---------- */
 async function gemini(env, system, user, max = 1000) {
+  if (!env.GEMINI_API_KEY) {
+    throw new HttpError("Gemini API key o'rnatilmagan! Wrangler secret put GEMINI_API_KEY buyrug'ini kiriting.", 500);
+  }
   let err = "AI error";
-  for (const model of ["gemini-1.5-flash", "gemini-2.0-flash", "gemini-2.5-flash"]) {
+  for (const model of ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"]) {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
+      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ parts: [{ text: user }] }],
@@ -189,7 +199,7 @@ async function gemini(env, system, user, max = 1000) {
     err = (j.error && j.error.message) || "AI error " + r.status;
     if (r.status !== 404) break;
   }
-  throw new Error(err);
+  throw new HttpError("Gemini error: " + err, 500);
 }
 
 async function ytTracks(id) {
