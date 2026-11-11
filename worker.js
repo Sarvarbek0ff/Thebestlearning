@@ -216,13 +216,21 @@ const GEM_THINK = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null];
 let gemOk = null; // the model + switch that worked last time in this isolate
 
 async function gemCall(env, model, think, system, user, max, ms) {
+  const apiKey = String(env.GEMINI_API_KEY || "").trim();
+  if (!apiKey) {
+    throw Object.assign(
+      new Error("Gemini API key is not configured. Add GEMINI_API_KEY as a Cloudflare Worker Secret."),
+      { gem: "config" }
+    );
+  }
+
   const gc = { maxOutputTokens: Math.max(max, 2000) };
   if (think) gc.thinkingConfig = think;
   let r;
   try {
     r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY || "" },
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: gc }),
       signal: AbortSignal.timeout(ms),
     });
@@ -238,7 +246,19 @@ async function gemCall(env, model, think, system, user, max, ms) {
     throw Object.assign(new Error("The translator returned nothing."), { gem: "empty" });
   }
   const msg = (j && j.error && j.error.message) || "AI error " + r.status;
-  throw Object.assign(new Error(r.status === 429 ? "The translator is busy. Wait a few seconds and tap again." : msg), { gem: r.status });
+  if (r.status === 401 || r.status === 403) {
+    throw Object.assign(
+      new Error("Gemini rejected the API key. Check GEMINI_API_KEY in Cloudflare Worker Secrets and make sure the key can use the Gemini API."),
+      { gem: r.status }
+    );
+  }
+  if (r.status === 429) {
+    throw Object.assign(
+      new Error("Gemini rate limit reached. Wait a few seconds and try again."),
+      { gem: 429 }
+    );
+  }
+  throw Object.assign(new Error(msg), { gem: r.status });
 }
 async function gemini(env, system, user, max = 1000, ms = 9000) {
   const run = async (m, t) => { const text = await gemCall(env, m, t, system, user, max, ms); gemOk = { m, t }; return text; };
