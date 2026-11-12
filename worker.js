@@ -210,7 +210,9 @@ async function cachePut(env, pairs) {
 }
 
 /* ---------- AI helpers ---------- */
-const GEM_MODELS = ["gemini-flash-latest", "gemini-2.5-flash"];
+// Every model has its own free quota. If one is used up (429) the next one is tried, so a tap rarely fails.
+const GEM_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-2.5-flash"];
+const cool = {}; // model -> time until which it is skipped after a 429
 // "Thinking" makes Gemini slow and word translation does not need it. Models differ in how it is switched off.
 const GEM_THINK = [{ thinkingBudget: 0 }, { thinkingLevel: "minimal" }, null];
 let gemOk = null; // the model + switch that worked last time in this isolate
@@ -262,25 +264,30 @@ async function gemCall(env, model, think, system, user, max, ms) {
 }
 async function gemini(env, system, user, max = 1000, ms = 9000) {
   const run = async (m, t) => { const text = await gemCall(env, m, t, system, user, max, ms); gemOk = { m, t }; return text; };
-  if (gemOk) {
+  if (gemOk && !(cool[gemOk.m] > Date.now())) {
     try { return await run(gemOk.m, gemOk.t); }
-    catch (e) { if (e.gem !== 400 && e.gem !== 404) throw e; gemOk = null; }
+    catch (e) {
+      if (e.gem === 429) cool[gemOk.m] = Date.now() + 60000;
+      else if (e.gem !== 400 && e.gem !== 404) throw e;
+      gemOk = null;
+    }
   }
   let err = null;
   for (const m of GEM_MODELS) {
+    if (cool[m] > Date.now()) continue;
     for (const t of GEM_THINK) {
       try { return await run(m, t); }
       catch (e) {
         err = e;
         if (e.gem === 404) break;                                   // unknown model name: try the next model
+        if (e.gem === 429) { cool[m] = Date.now() + 60000; break; } // this model's quota is used up: next model
         if (e.gem === 400 && t && /think/i.test(e.message)) continue; // this model wants another thinking switch
-        throw e;                                                    // busy, timeout, bad key ...: report it
+        throw e;                                                    // timeout, bad key ...: report it
       }
     }
   }
-  throw err || new Error("AI error");
+  throw err || Object.assign(new Error("The translator is busy. Wait a few seconds and tap again."), { gem: 429 });
 }
-
 // Smart contextual English -> Uzbek translator (v3).
 // The versioned cache keys intentionally avoid reusing older, low-quality translations.
 const SYS_WORD = `You are an expert English-to-Uzbek (Latin script) translator and English language teacher.
