@@ -86,10 +86,54 @@ const SCHEMA = [
     updated INTEGER NOT NULL,
     PRIMARY KEY(user_id, vkey))`,
 ];
+// Tables added after the first version, and the columns added to the old tables (see MIGRATIONS).
+const SCHEMA2 = [
+  `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS revlog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    card_id INTEGER NOT NULL,
+    ts INTEGER NOT NULL,
+    grade INTEGER NOT NULL,
+    state INTEGER NOT NULL,
+    ivl INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS idx_revlog_user ON revlog(user_id, ts)`,
+  `CREATE TABLE IF NOT EXISTS daily (
+    user_id INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    ans INTEGER NOT NULL DEFAULT 0,
+    newc INTEGER NOT NULL DEFAULT 0,
+    revc INTEGER NOT NULL DEFAULT 0,
+    saved INTEGER NOT NULL DEFAULT 0,
+    watch INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY(user_id, day))`,
+];
+// Every step runs once; the number of finished steps is kept in the meta table.
+const MIGRATIONS = [
+  "ALTER TABLE cards ADD COLUMN state INTEGER NOT NULL DEFAULT 0", // 0 new, 1 learning, 2 review, 3 relearning
+  "ALTER TABLE cards ADD COLUMN step INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN lastat INTEGER NOT NULL DEFAULT 0",
+  "UPDATE cards SET state = CASE WHEN ivl > 0 THEN 2 ELSE 1 END WHERE state = 0 AND reviewed > 0", // cards you already studied keep their progress
+  "ALTER TABLE users ADD COLUMN goal INTEGER NOT NULL DEFAULT 10",
+  "ALTER TABLE videos ADD COLUMN pos REAL NOT NULL DEFAULT 0",
+  "ALTER TABLE videos ADD COLUMN dur REAL NOT NULL DEFAULT 0",
+  "ALTER TABLE videos ADD COLUMN updated INTEGER NOT NULL DEFAULT 0",
+  "UPDATE videos SET updated = created WHERE updated = 0",
+];
 let ready = null;
+async function setup(env) {
+  await env.DB.batch(SCHEMA.concat(SCHEMA2).map((s) => env.DB.prepare(s)));
+  const row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'mig'").first();
+  for (let i = row ? +row.v : 0; i < MIGRATIONS.length; i++) {
+    try { await env.DB.prepare(MIGRATIONS[i]).run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+    await env.DB.prepare("INSERT INTO meta(k,v) VALUES('mig',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(i + 1)).run();
+  }
+}
 function init(env) {
   if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
-  if (!ready) ready = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s))).catch((e) => { ready = null; throw e; });
+  if (!ready) ready = setup(env).catch((e) => { ready = null; throw e; });
   return ready;
 }
 
@@ -140,23 +184,99 @@ async function login(env, b) {
 const stats = async (env, uid) =>
   (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM cards WHERE user_id=?1 AND dir=0) AS words, (SELECT COUNT(*) FROM videos WHERE user_id=?1) AS videos").bind(uid).first()) || { words: 0, videos: 0 };
 
-const stateOf = (r) => (!r.reviewed ? "new" : r.ivl >= 21 ? "mastered" : "learning");
-const CARD_COLS = "id,deck_id,nid,dir,front,back,sentence,reps,ease,ivl,reviewed,due,created";
+const stateOf = (r) => (r.state === 0 ? "new" : r.state === 2 && r.ivl >= 21 ? "mastered" : "learning");
+const CARD_COLS = "id,deck_id,nid,dir,front,back,sentence,reps,ease,ivl,reviewed,due,created,state,step,lapses,lastat";
 const outCard = (r) => ({
   id: r.id, deck: r.deck_id, nid: r.nid, dir: r.dir, front: r.front, back: r.back, sentence: r.sentence || "",
-  reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created, state: stateOf(r),
+  reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created,
+  st: r.state, step: r.step, lapses: r.lapses, last: r.lastat, state: stateOf(r), nx: previews(r),
 });
 
-// grade: 0 = Again, 1 = Good, 2 = Easy  (same formula is used in the browser for the button labels)
-function sched(w, g) {
-  let { reps, ease, ivl } = w;
+/* ---------- Anki-style scheduler (SM-2, the same default settings as Anki) ----------
+   Card states: 0 new, 1 learning, 2 review, 3 relearning (a review card that was forgotten).
+   Buttons: 1 Again, 2 Hard, 3 Good, 4 Easy.
+   New cards go through the learning steps (1 min, 10 min), then become review cards (1 day, then growing).
+   A forgotten review card goes through the relearning step (10 min) and comes back with a 1 day interval. */
+const TZ_MIN = 300;                                // Tashkent is UTC+5 all year
+const DAY_SHIFT = TZ_MIN * 60000 - 4 * 36e5;       // a new study day starts at 04:00 local time, like in Anki
+const dayNum = (t) => Math.floor((t + DAY_SHIFT) / DAY);
+const dayStart = (n) => n * DAY - DAY_SHIFT;
+const LEARN = [1, 10], RELEARN = [10];             // learning steps, minutes
+const GRAD_IVL = 1, EASY_IVL = 4;                  // days: "Good" on the last step / "Easy" on a new card
+const MIN_EASE = 1.3, EASY_BONUS = 1.3, HARD_MULT = 1.2, LAPSE_MULT = 0, MAX_IVL = 36500;
+const NEW_PER_DAY = 20, REV_PER_DAY = 200;         // the browser gets these two numbers from /api/me
+
+function fuzz(ivl) { // a little randomness, so cards learned together do not all come back on the same day (as Anki does)
+  if (ivl < 2) return 1;
+  if (ivl === 2) return 2 + Math.floor(Math.random() * 2);
+  const f = Math.max(ivl < 7 ? Math.floor(ivl * 0.25) : ivl < 30 ? Math.max(2, Math.floor(ivl * 0.15)) : Math.max(4, Math.floor(ivl * 0.05)), 1);
+  return ivl - f + Math.floor(Math.random() * (2 * f + 1));
+}
+const constrain = (x, prev, fz) => { let n = Math.floor(x); if (fz) n = fuzz(n); return Math.min(Math.max(n, prev + 1, 1), MAX_IVL); };
+function revIvls(c, today, fz) { // new interval (days) for Hard / Good / Easy of a review card; late cards get part of the delay as a bonus
+  const late = Math.max(0, today - dayNum(c.due)), f = c.ease;
+  const i2 = constrain((c.ivl + Math.floor(late / 4)) * HARD_MULT, c.ivl, fz);
+  const i3 = constrain((c.ivl + Math.floor(late / 2)) * f, i2, fz);
+  const i4 = constrain((c.ivl + late) * f * EASY_BONUS, i3, fz);
+  return [0, 0, i2, i3, i4];
+}
+const hardDelay = (s, i) => (i > 0 ? s[i] : s.length > 1 ? (s[0] + s[1]) / 2 : Math.min(s[0] * 1.5, s[0] + 1440)); // minutes
+
+function answer(c, g, now, fz) { // the card after answer g (1..4)
+  const today = dayNum(now);
+  let { state, step, reps, ease, ivl, lapses } = c, due;
+  reps++;
+  if (state === 2) {
+    if (g === 1) {
+      lapses++; ease = Math.max(MIN_EASE, ease - 0.2);
+      ivl = Math.max(1, Math.floor(ivl * LAPSE_MULT)); state = 3; step = 0; due = now + RELEARN[0] * 60000;
+    } else {
+      ivl = revIvls(c, today, fz)[g];
+      ease = Math.max(MIN_EASE, ease + (g === 2 ? -0.15 : g === 4 ? 0.15 : 0));
+      due = dayStart(today + ivl);
+    }
+  } else {
+    const relearn = state === 3, steps = relearn ? RELEARN : LEARN;
+    if (state === 0) { state = 1; step = 0; }
+    step = Math.min(step, steps.length - 1);
+    const grad = (i) => { ivl = i; state = 2; step = 0; due = dayStart(today + i); };
+    if (g === 1) { step = 0; due = now + steps[0] * 60000; }
+    else if (g === 2) due = now + hardDelay(steps, step) * 60000;
+    else if (g === 3) { if (step + 1 < steps.length) { step++; due = now + steps[step] * 60000; } else grad(relearn ? ivl : GRAD_IVL); }
+    else grad(relearn ? ivl + 1 : EASY_IVL);
+  }
+  return { state, step, reps, ease: Math.round(ease * 1000) / 1000, ivl, lapses, due };
+}
+const fmtMin = (m) => (m < 60 ? Math.max(1, Math.round(m)) + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d");
+const fmtDay = (d) => (d < 30 ? d + "d" : d < 365 ? +(d / 30).toFixed(1) + "mo" : +(d / 365).toFixed(1) + "y");
+function previews(c) { // the text under the four buttons: 1m 6m 10m 4d
   const now = Date.now();
-  if (g === 0) return { reps: 0, ease: Math.max(1.3, ease - 0.2), ivl: 0, due: now + 10 * 60000 };
-  if (reps === 0) ivl = g === 2 ? 4 : 1;
-  else if (reps === 1) ivl = g === 2 ? 7 : 3;
-  else ivl = Math.max(ivl + 1, Math.round(ivl * ease * (g === 2 ? 1.3 : 1)));
-  if (g === 2) ease += 0.1;
-  return { reps: reps + 1, ease: Math.min(3, ease), ivl, due: now + ivl * DAY };
+  return [1, 2, 3, 4].map((g) => { const n = answer(c, g, now, false); return n.state === 2 ? fmtDay(n.ivl) : fmtMin((n.due - now) / 60000); });
+}
+
+/* ---------- today: points, daily goal, streak ----------
+   1 point = a card answered, a new word saved, or a minute of video watched. A day with at least 1 point keeps the streak. */
+async function todayInfo(env, uid) {
+  const today = dayNum(Date.now());
+  const [dq, uq] = await env.DB.batch([
+    env.DB.prepare("SELECT day,ans,newc,revc,saved,watch FROM daily WHERE user_id = ?1 AND day > ?2 ORDER BY day DESC").bind(uid, today - 400),
+    env.DB.prepare("SELECT goal FROM users WHERE id = ?1").bind(uid),
+  ]);
+  const rows = dq.results || [], pts = (r) => r.ans + r.saved + Math.floor(r.watch / 60);
+  const t = rows.find((r) => r.day === today) || { ans: 0, newc: 0, revc: 0, saved: 0, watch: 0 };
+  const days = new Set(rows.filter((r) => pts(r) > 0).map((r) => r.day));
+  let streak = 0;
+  for (let d = days.has(today) ? today : today - 1; days.has(d); d--) streak++;
+  let best = 0, run = 0, prev = -1;
+  for (const d of [...days].sort((a, b) => a - b)) { run = d === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  return {
+    day: today, start: dayStart(today), goal: (uq.results[0] && uq.results[0].goal) || 10, newMax: NEW_PER_DAY, revMax: REV_PER_DAY,
+    ans: t.ans, newc: t.newc, revc: t.revc, saved: t.saved, watch: t.watch, streak, best: Math.max(best, streak), active: days.has(today),
+  };
+}
+async function recentVideos(env, uid) {
+  const { results } = await env.DB.prepare("SELECT vkey,kind,title,pos,dur FROM videos WHERE user_id = ?1 ORDER BY updated DESC, id DESC LIMIT 12").bind(uid).all();
+  return results.map((r) => ({ key: r.vkey, kind: r.kind, title: r.title || "", pos: r.pos, dur: r.dur }));
 }
 
 async function newDeck(env, uid, raw) {
@@ -184,12 +304,13 @@ async function saveNote(env, uid, b) {
   } else {
     main = await ins(0, front, back, 0);
     await env.DB.prepare("UPDATE cards SET nid = ?1 WHERE id = ?1").bind(main.id).run();
+    await env.DB.prepare("INSERT INTO daily(user_id,day,saved) VALUES(?1,?2,1) ON CONFLICT(user_id,day) DO UPDATE SET saved = saved + 1").bind(uid, dayNum(now)).run();
   }
   if (b.type === "rev") {
     const has = await env.DB.prepare("SELECT id FROM cards WHERE nid = ?1 AND dir = 1 AND user_id = ?2").bind(main.id, uid).first();
     if (!has) await ins(1, back, front, main.id);
   }
-  return { id: main.id, stats: await stats(env, uid) };
+  return { id: main.id, stats: await stats(env, uid), today: await todayInfo(env, uid) };
 }
 
 /* ---------- cache (translations and YouTube captions are shared by all users) ---------- */
@@ -405,12 +526,30 @@ async function translateWord(env, word, sentence) {
   return (await translateWordDetails(env, word, sentence)).translation;
 }
 
-const STOP = new Set("the a an and or of to in on at is are was were be been i you he she it we they me my your his her our their this that do does did for with as by not no so if but".split(" "));
-// All meaningful words of one subtitle line in ONE request, so the next taps in that line are instant.
+// Words are cut exactly like the browser cuts them (split on spaces, punctuation removed at both ends), so every tapped word finds its translation.
+const normWord = (w) => w.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+const SKIP = new Set(["a", "an", "the"]); // the browser answers these itself
+
+// One word, short answer: the fast path for a tap that the line batch has not covered yet. It shares its cache keys with translateWords.
+const SYS_QUICK = `Translate the SELECTED English word or expression into Uzbek (Latin script, write o‘ and g‘), exactly as it is used in the FULL SENTENCE. If it is part of a phrasal verb, idiom or fixed expression, translate the whole expression. Answer with the Uzbek meaning only (1-6 words), nothing else.`;
+async function translateQuick(env, word, sentence) {
+  word = normWord(clean(word, 60).toLowerCase());
+  sentence = clean(sentence, 600) || word;
+  if (!word) throw new HttpError("Choose an English word first.");
+  const key = await ck("w3", word, sentence.toLowerCase());
+  const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
+  if (hit) return hit;
+  const raw = await gemini(env, SYS_QUICK, "Selected text: " + word + "\nFull sentence: " + sentence, 60, 9000);
+  const v = clean(raw.split("\n")[0], 100).replace(/[*_`]/g, "").replace(/^["“”\s]+|["“”\s]+$/g, "");
+  if (!v) throw new Error("The translator returned nothing.");
+  await cachePut(env, [[key, v]]).catch(() => {});
+  return v;
+}
+
+// All words of one subtitle line in ONE request, so the next taps in that line are instant.
 async function translateWords(env, sentence) {
   sentence = clean(sentence, 600);
-  const words = [...new Set(sentence.toLowerCase().match(/[a-z]+(?:'[a-z]+)?/g) || [])]
-    .filter((w) => !STOP.has(w) && w.length > 1).slice(0, 32);
+  const words = [...new Set(sentence.toLowerCase().split(" ").map(normWord).filter((w) => w && !SKIP.has(w)))].slice(0, 40);
   if (!words.length) return {};
   const keys = await Promise.all(words.map((w) => ck("w3", w, sentence.toLowerCase())));
   const hits = await cacheGet(env, keys).catch(() => ({}));
@@ -428,25 +567,16 @@ async function translateWords(env, sentence) {
         "Full sentence: " + sentence + "\nTarget words: " + JSON.stringify(todo), 1200, 14000);
       obj = parseJsonObject(txt);
     } catch (e) {}
-    const put = [], missing = [];
+    const put = [];
     for (const w of todo) {
       const v = clean(obj && obj[w], 100);
       if (v) {
         out[w] = v;
         put.push([keys[words.indexOf(w)], v]);
-      } else missing.push(w);
+      }
     }
     await cachePut(env, put).catch(() => {});
-    // Retry missing words individually so one malformed/missing JSON field does not silently lose a translation.
-    for (const w of missing.slice(0, 8)) {
-      try {
-        const v = await translateWord(env, w, sentence);
-        if (v) {
-          out[w] = v;
-          await cachePut(env, [[keys[words.indexOf(w)], v]]).catch(() => {});
-        }
-      } catch (e) {}
-    }
+    // A word the model skipped is not retried here (that made the whole line wait). The browser asks for that single word instead.
   }
   return out;
 }
@@ -635,15 +765,31 @@ export default {
         await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(await sha(t)).run();
         return json({ ok: true });
       }
-      if (p === "/api/me" && m === "GET") return json({ user, stats: await stats(env, user.id) });
+      if (p === "/api/me" && m === "GET") return json({ user, stats: await stats(env, user.id), today: await todayInfo(env, user.id) });
 
       /* videos */
+      if (p === "/api/videos" && m === "GET") return json({ videos: await recentVideos(env, user.id) });
       if (p === "/api/videos" && m === "POST") {
         const key = clean(body.key, 200);
         if (!key) throw new HttpError("Missing video key.");
-        await env.DB.prepare("INSERT INTO videos(user_id,vkey,kind,title,created) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(user_id,vkey) DO UPDATE SET created = excluded.created")
-          .bind(user.id, key, body.kind === "yt" ? "yt" : "file", clean(body.title, 120) || null, Date.now()).run();
-        return json({ stats: await stats(env, user.id) });
+        const now = Date.now();
+        await env.DB.prepare("INSERT INTO videos(user_id,vkey,kind,title,created,updated) VALUES(?1,?2,?3,?4,?5,?5) ON CONFLICT(user_id,vkey) DO UPDATE SET updated = excluded.updated, title = COALESCE(excluded.title, videos.title)")
+          .bind(user.id, key, body.kind === "yt" ? "yt" : "file", clean(body.title, 120) || null, now).run();
+        return json({ stats: await stats(env, user.id), videos: await recentVideos(env, user.id) });
+      }
+      // where the video stopped (so it can continue there) and the seconds watched (for the daily goal and the streak)
+      if (p === "/api/progress" && m === "PUT") {
+        const key = clean(body.key, 200), pos = Math.max(0, +body.pos || 0), dur = Math.max(0, +body.dur || 0), watch = Math.min(120, Math.max(0, Math.round(+body.watch || 0)));
+        const ops = [];
+        if (key) ops.push(env.DB.prepare("UPDATE videos SET pos = ?1, dur = CASE WHEN ?2 > 0 THEN ?2 ELSE dur END, updated = ?3 WHERE user_id = ?4 AND vkey = ?5").bind(pos, dur, Date.now(), user.id, key));
+        if (watch) ops.push(env.DB.prepare("INSERT INTO daily(user_id,day,watch) VALUES(?1,?2,?3) ON CONFLICT(user_id,day) DO UPDATE SET watch = watch + excluded.watch").bind(user.id, dayNum(Date.now()), watch));
+        if (ops.length) await env.DB.batch(ops);
+        return json({ ok: true, today: watch ? await todayInfo(env, user.id) : undefined });
+      }
+      if (p === "/api/goal" && m === "PUT") {
+        const goal = Math.min(500, Math.max(1, Math.round(+body.goal || 10)));
+        await env.DB.prepare("UPDATE users SET goal = ?1 WHERE id = ?2").bind(goal, user.id).run();
+        return json({ today: await todayInfo(env, user.id) });
       }
 
       /* decks */
@@ -678,13 +824,19 @@ export default {
           return json({ stats: await stats(env, user.id) });
         }
         if (sub === "review" && m === "POST") {
-          const g = [0, 1, 2].includes(+body.grade) ? +body.grade : 1;
-          const w = await env.DB.prepare("SELECT reps,ease,ivl FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
+          const g = [1, 2, 3, 4].includes(+body.grade) ? +body.grade : 3;
+          const w = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
           if (!w) throw new HttpError("Card not found.", 404);
-          const n = sched(w, g);
-          await env.DB.prepare("UPDATE cards SET reps=?1, ease=?2, ivl=?3, due=?4, reviewed=reviewed+1 WHERE id=?5 AND user_id=?6").bind(n.reps, n.ease, n.ivl, n.due, id, user.id).run();
+          const now = Date.now(), n = answer(w, g, now, true);
+          await env.DB.batch([
+            env.DB.prepare("UPDATE cards SET state=?1, step=?2, reps=?3, ease=?4, ivl=?5, lapses=?6, due=?7, lastat=?8, reviewed=reviewed+1 WHERE id=?9 AND user_id=?10")
+              .bind(n.state, n.step, n.reps, n.ease, n.ivl, n.lapses, n.due, now, id, user.id),
+            env.DB.prepare("INSERT INTO revlog(user_id,card_id,ts,grade,state,ivl) VALUES(?1,?2,?3,?4,?5,?6)").bind(user.id, id, now, g, w.state, n.ivl),
+            env.DB.prepare("INSERT INTO daily(user_id,day,ans,newc,revc) VALUES(?1,?2,1,?3,?4) ON CONFLICT(user_id,day) DO UPDATE SET ans = ans + 1, newc = newc + ?3, revc = revc + ?4")
+              .bind(user.id, dayNum(now), w.state === 0 ? 1 : 0, w.state === 2 ? 1 : 0),
+          ]);
           const row = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
-          return json({ card: outCard(row) });
+          return json({ card: outCard(row), today: await todayInfo(env, user.id) });
         }
       }
 
@@ -737,9 +889,11 @@ export default {
       if (p === "/api/translate" && m === "POST") {
         const word = String(body.word || "").slice(0, 60);
         const sentence = String(body.sentence || "").slice(0, 600);
-        const details = await translateWordDetails(env, word, sentence);
-        // `meaning` is retained for compatibility with the current index.html frontend.
-        return json({ meaning: details.translation, details });
+        if (body.details) {
+          const details = await translateWordDetails(env, word, sentence);
+          return json({ meaning: details.translation, details });
+        }
+        return json({ meaning: await translateQuick(env, word, sentence) });
       }
 
       if (p === "/api/translate-words" && m === "POST") {
