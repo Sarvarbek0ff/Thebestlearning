@@ -233,6 +233,34 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .fc .fw{padding-right:30px}
 .fc .fm{overflow-wrap:anywhere}
 .sep{border:0;border-top:1px solid var(--line);margin:10px 0}
+
+/* ---------- streak chip, today card, continue watching, Anki-style review ---------- */
+#stk{display:flex;align-items:center;gap:5px;padding:6px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);font-size:.9rem;font-weight:700}
+#stk.off{opacity:.6;filter:grayscale(1)}
+#stk.pop{animation:bump .6s}
+.tday{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.ring{position:relative;width:64px;height:64px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5}
+.ring .rb{stroke:var(--line)}
+.ring .rf{stroke:var(--a);stroke-linecap:round;stroke-dasharray:113.1;stroke-dashoffset:113.1;transition:stroke-dashoffset .6s}
+.ring.full .rf{stroke:var(--ok)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:1.05rem}
+.tday .ti{flex:1;min-width:0}.tday .ti b{display:block}.tday .ti span{color:var(--muted);font-size:.86rem;line-height:1.35;display:block}
+#cont{max-width:620px;margin-top:6px}
+#cont h3{margin:0 0 8px;font-size:1rem}
+.cont{display:grid;gap:10px}
+.cv{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:10px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.cv .th{width:84px;aspect-ratio:16/9;border-radius:8px;background:var(--grad);flex:none;overflow:hidden;display:grid;place-items:center;color:#fff}
+.cv .th img{width:100%;height:100%;object-fit:cover}
+.cv .ct{flex:1;min-width:0;display:block}.cv .ct b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv .ct span{display:block;color:var(--muted);font-size:.8rem}
+.cv .bar{height:4px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}.cv .bar i{display:block;height:100%;background:var(--grad)}
+.gl{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.cnt b{margin-left:10px;font-variant-numeric:tabular-nums}
+.cnt .cn{color:#0ea5e9}.cnt .cl{color:var(--bad)}.cnt .cr{color:var(--ok)}.cnt b.cur{text-decoration:underline}
+.rv .gr{grid-template-columns:repeat(4,1fr);gap:6px}
+.rv .gr .g1{color:var(--bad)}.rv .gr .g2{color:#d97706}.rv .gr .g3{color:var(--ok)}.rv .gr .g4{color:var(--a)}
 </style>
 </head>
 <body class="land">
@@ -240,6 +268,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 <header id="top">
   <button class="logo" id="logo" aria-label="TheBestLearning home"><span class="lg">T</span><b>TheBestLearning</b></button>
   <div id="topr">
+    <button id="stk" hidden title="Daily streak"><span>🔥</span><b id="sk">0</b></button>
     <button id="pill" hidden title="My words"><span>📚</span><b id="pc">0</b><span class="plus">+1</span></button>
     <button class="lnk" id="tlog">Log in</button>
   </div>
@@ -282,12 +311,18 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
   <main>
     <section class="view cur" id="v-videos"><div class="in">
       <div class="top2">
+        <div class="card tday" id="tday" hidden>
+          <div class="ring" id="ring"><svg viewBox="0 0 44 44"><circle class="rb" cx="22" cy="22" r="18"/><circle class="rf" id="rf" cx="22" cy="22" r="18"/></svg><b id="rn">0</b></div>
+          <div class="ti"><b id="rt">Daily goal</b><span id="rs"></span></div>
+          <button class="btn sm" id="trv" hidden>Review</button>
+        </div>
         <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
         <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your gallery</span></div><input id="file" type="file" accept="video/*" hidden></label>
         <label class="up2">🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
         <button class="mini" id="stopb" hidden>■ Stop</button>
+        <button class="mini" id="closev" hidden>✕ Close video</button>
         <div class="card" id="paste" hidden>
           <b>Paste the transcript</b>
           <p>On YouTube open the video, tap “…more”, then “Show transcript”. Copy all the text, paste it here and press the button. You can also choose a .srt or .vtt file.</p>
@@ -296,6 +331,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
           <details><summary>Why did it fail?</summary><p id="preason"></p></details>
         </div>
       </div>
+      <div id="cont" hidden><h3>Continue watching</h3><div id="contl" class="cont"></div></div>
       <div id="stage" hidden>
         <div class="left">
           <div id="vwrap">
@@ -317,7 +353,10 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
       <div class="stats">
         <div class="card"><b id="s1">0</b><span>Words saved</span></div>
         <div class="card"><b id="s2">0</b><span>Videos captioned</span></div>
+        <div class="card"><b id="s3">0</b><span>Day streak 🔥</span></div>
+        <div class="card"><b id="s4">0</b><span>Best streak</span></div>
       </div>
+      <div class="card" style="margin-bottom:18px"><b>Daily goal</b><p class="sub" style="margin:2px 0 0">1 point = 1 card reviewed, 1 word saved, or 1 minute of video. Any point keeps your streak alive; the goal is your daily target.</p><div class="gl" id="gl"></div></div>
       <button class="btn alt" id="out">Sign out</button>
     </div></section>
   </main>
@@ -370,6 +409,8 @@ const ls = {
 let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, decks = [], cards = [];
 let segs = [], ai = -1, aj = -1, kind = "file", yt = null, cur = null, tipS = null, job = null, nowEl = null, io = null;
 const player = $("player"), trc = {}, fcache = {};
+let tdy = null;   // today: daily goal, points, streak, limits (from the server)
+let recent = [];  // recently opened videos and the second where each one stopped
 
 /* ================= API ================= */
 async function api(path, method, body) {
@@ -443,14 +484,14 @@ $("af").onsubmit = async (e) => {
 
 async function enter(user) {
   me = user;
-  const [m, d, c] = await Promise.all([api("/api/me"), api("/api/decks"), api("/api/cards")]);
-  stats = m.stats; decks = d.decks; cards = c.cards;
+  const [m, d, c, v] = await Promise.all([api("/api/me"), api("/api/decks"), api("/api/cards"), api("/api/videos").catch(() => ({ videos: [] }))]);
+  stats = m.stats; tdy = m.today || null; decks = d.decks; cards = c.cards; recent = v.videos || [];
   document.body.classList.remove("land");
   $("landing").hidden = true; $("tlog").hidden = true; $("pill").hidden = false; $("app").hidden = false;
   paintProfile(); paintStats(); go("videos");
 }
 function signedOut() {
-  token = null; ls.del("tbl_token"); me = null; decks = []; cards = []; stats = { words: 0, videos: 0 };
+  token = null; ls.del("tbl_token"); me = null; decks = []; cards = []; stats = { words: 0, videos: 0 }; tdy = null; recent = [];
   resetStage(); closeTip(); closeAdd(); $("rvm").hidden = true;
   $("app").hidden = true; $("pill").hidden = true; $("tlog").hidden = false; $("landing").hidden = false;
   document.body.classList.add("land");
@@ -464,6 +505,7 @@ function go(v) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
   closeTip(); window.scrollTo(0, 0);
   if (v === "words") renderWords();
+  if (v === "videos") paintCont();
   if (v === "profile") paintProfile();
 }
 document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
@@ -477,6 +519,7 @@ function paintProfile() {
 function paintStats() {
   $("s1").textContent = stats.words; $("s2").textContent = stats.videos; $("pc").textContent = stats.words;
   $("nb").hidden = !stats.words; $("nb").textContent = stats.words;
+  paintToday();
 }
 function bump() { const p = $("pill"); p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
 
@@ -491,18 +534,21 @@ const ytApi = () => new Promise((ok, no) => {
   window.onYouTubeIframeAPIReady = ok; setTimeout(() => { if (!(window.YT && YT.Player)) no(new Error("player")); }, 10000);
 });
 function resetStage() {
+  flush(true); // save where the previous video stopped
   if (job) job.stop = true; job = null; stopUI(); prog(null); $("paste").hidden = true;
   segs = []; ai = aj = -1; cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
-  $("stage").hidden = true; exitFs(); status("");
+  $("stage").hidden = true; $("closev").hidden = true; exitFs(); status("");
 }
-function showStage() { $("stage").hidden = false; segs = []; drawT(); }
+function showStage() { $("stage").hidden = false; $("closev").hidden = false; segs = []; drawT(); paintToday(); paintCont(); }
 async function loadYT(id) {
   await ytApi(); kind = "yt"; player.pause(); player.hidden = true; $("ytbox").hidden = false;
   if (yt && yt.destroy) yt.destroy();
   $("ytbox").innerHTML = '<div id="ytp"></div>';
-  yt = new YT.Player("ytp", { videoId: id, playerVars: { playsinline: 1, fs: 0, rel: 0 } });
+  const at = resumeAt(id);
+  yt = new YT.Player("ytp", { videoId: id, playerVars: { playsinline: 1, fs: 0, rel: 0, start: Math.floor(at) } });
+  if (at) toast("Continuing from " + fmt(at));
 }
 function status(t, cls) {
   const el = $("status"); el.className = cls || "";
@@ -512,7 +558,8 @@ function prog(p) { const b = $("prog"); b.hidden = p == null; if (p != null) b.f
 
 async function finishVideo(title) {
   prog(null); status("Captions ready", "good");
-  try { const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title }); stats = j.stats; paintStats(); } catch (e) {}
+  if (cur) cur.done = true;
+  try { const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title: title || null }); stats = j.stats; recent = j.videos || recent; paintStats(); paintCont(); } catch (e) {}
 }
 
 $("goyt").onclick = async () => {
@@ -525,7 +572,7 @@ $("goyt").onclick = async () => {
   const r = await caps;
   if (cur !== mine) return;
   if (r.e) return noCaps(r.e.message);
-  add(r.j.segments, 0); await finishVideo("YouTube " + id);
+  add(r.j.segments, 0); await finishVideo(null);
   if (perr) status("Captions are ready, but the YouTube player could not load.", "bad");
 };
 function noCaps(reason) {
@@ -574,7 +621,7 @@ async function usePasted(text) {
   try {
     const list = parseTranscript(text);
     $("paste").hidden = true; segs = []; drawT(); add(list, 0);
-    await finishVideo("YouTube " + mine.yt);
+    await finishVideo(null);
   } catch (e) { status(e.message, "bad"); }
 }
 $("pgo").onclick = () => usePasted($("ptxt").value);
@@ -599,6 +646,8 @@ async function startFile(f) {
   const url = URL.createObjectURL(f), key = "file:" + f.name + ":" + f.size;
   const mine = (cur = { kind: "file", key, yt: null, url }), my = (job = { stop: false, raw: [] });
   player.src = url; showStage();
+  const at = resumeAt(key);
+  if (at) player.addEventListener("loadedmetadata", () => { try { player.currentTime = at; } catch (e) {} toast("Continuing from " + fmt(at)); }, { once: true });
   try {
     let start = 0;
     status("Looking for saved captions…");
@@ -1015,6 +1064,7 @@ function sync() {
     const tr = $("transcript"), old = ai >= 0 ? segEl(ai) : null; if (old) old.classList.remove("act");
     const el = i >= 0 ? segEl(i) : null;
     if (el) { el.classList.add("act"); tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 }); }
+    if (i >= 0) warm(i);
   }
   if (i !== ai || j !== aj) {
     if (nowEl) { nowEl.classList.remove("now"); nowEl = null; }
@@ -1074,17 +1124,9 @@ function openTip(el) {
   say(k);
   if (saved) return;
   const ck = k + "|" + g.text;
-  // Reuse the sentence-level translation first. Only call the detailed endpoint
-  // if the batch did not provide this word; this avoids duplicate Gemini calls.
-  me2.tr = trc[ck]
-    ? Promise.resolve(trc[ck])
-    : prefetch(g).then(() => {
-        if (trc[ck]) return trc[ck];
-        return api("/api/translate", "POST", { word: k, sentence: g.text }).then((r) => {
-          trc[ck] = trc[ck] || r.meaning || "";
-          return trc[ck];
-        });
-      });
+  // Already known (prefetched while the video played) -> instant. Otherwise this ONE word is asked at once
+  // (short answer, fast) while the whole line is fetched in the background; the first answer wins.
+  me2.tr = trc[ck] ? Promise.resolve(trc[ck]) : quickWord(k, g, ck);
   me2.tr.then((m) => { if (tipS === me2 && $("tm")) { $("tm").classList.remove("ld"); if (!$("tm").value) $("tm").value = m; } })
     .catch((err) => { if (tipS === me2 && $("tm")) { $("tm").classList.remove("ld"); $("tm").placeholder = "Type the meaning"; tipErr(err.message); } });
 }
@@ -1161,7 +1203,7 @@ $("addf").onsubmit = async (e) => {
       decks = decks.filter((x) => x.id !== d.id).concat(d); deckId = d.id;
     }
     const j = await api("/api/cards", "POST", { deck_id: deckId, type, front, back, sentence: addCtx ? addCtx.sentence : "" });
-    cards = (await api("/api/cards")).cards; stats = j.stats;
+    cards = (await api("/api/cards")).cards; stats = j.stats; if (j.today) setToday(j.today);
     ls.set("tbl_type", type); ls.set("tbl_deck", String(deckId));
     paintStats(); bump(); markSaved(); closeAdd();
     toast("Saved to “" + deckName(deckId) + "”");
@@ -1171,8 +1213,14 @@ $("addf").onsubmit = async (e) => {
 
 /* ================= My words: decks -> flashcards ================= */
 let openDeck = null, filter = "all";
-const isDue = (c) => c.due <= Date.now();
-const dueText = (c) => { const d = c.due - Date.now(); if (d <= 0) return "Due now"; const h = d / 36e5; return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d"; };
+const isDue = (c) => c.st === 0 || (c.st === 2 ? c.due < dayEnd() : c.due <= Date.now());
+function dueText(c) {
+  const now = Date.now();
+  if (c.st === 0) return "New";
+  if (c.st === 2) return c.due < dayEnd() ? "Due today" : "in " + (Math.round((c.due - dayEnd()) / 864e5) + 1) + " d";
+  const m = (c.due - now) / 6e4;
+  return m <= 0 ? "Due now" : m < 60 ? "in " + Math.max(1, Math.round(m)) + " min" : "in " + Math.round(m / 60) + " h";
+}
 const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
 const enOf = (c) => (c.dir === 0 ? c.front : c.back);
 function cardHTML(c) {
@@ -1189,20 +1237,21 @@ function renderWords() {
   if (openDeck && !decks.some((d) => d.id === openDeck)) openDeck = null;
   const now = Date.now();
   if (!openDeck) {
-    const due = cards.filter(isDue).length;
+    const due = dueCounts(cards).total;
     root.innerHTML = '<div class="whead"><h2>' + stats.words + ' Words saved</h2><button class="btn sm" id="rvs"' + (due ? "" : " disabled") + ">" + (due ? "Review " + due + " due" : "Nothing due") + "</button></div>"
       + '<div class="dks">' + decks.map((d) => {
-        const cs = cards.filter((c) => c.deck === d.id), n = cs.filter((c) => c.dir === 0).length, dd = cs.filter(isDue).length;
+        const cs = cards.filter((c) => c.deck === d.id), n = cs.filter((c) => c.dir === 0).length, dd = dueCounts(cs).total;
         return '<button class="dk" data-d="' + d.id + '"><span class="dn">' + esc(d.name) + '</span><span class="dm">' + n + " word" + (n === 1 ? "" : "s") + "</span>" + (dd ? '<span class="bd due">' + dd + " due</span>" : "") + "</button>";
       }).join("") + "</div>";
     return;
   }
   const d = decks.find((x) => x.id === openDeck), all = cards.filter((c) => c.deck === d.id);
   const cnt = { all: all.length, due: 0, new: 0, learning: 0, mastered: 0 };
-  all.forEach((c) => { cnt[c.state]++; if (c.due <= now) cnt.due++; });
-  const list = all.filter((c) => filter === "all" || (filter === "due" ? c.due <= now : c.state === filter));
+  all.forEach((c) => { cnt[c.state]++; if (isDue(c)) cnt.due++; });
+  const sd = dueCounts(all).total;
+  const list = all.filter((c) => filter === "all" || (filter === "due" ? isDue(c) : c.state === filter));
   const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " " + cnt[k] + "</button>";
-  $("wbody").innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn sm" id="rvs"' + (cnt.due ? "" : " disabled") + ">" + (cnt.due ? "Study " + cnt.due + " due" : "Nothing due") + "</button></div>"
+  $("wbody").innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn sm" id="rvs"' + (sd ? "" : " disabled") + ">" + (sd ? "Study " + sd + " due" : "Nothing due") + "</button></div>"
     + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + "</div>"
     + '<div class="grid">' + (list.length ? list.map(cardHTML).join("") : '<p class="sub">No cards here yet.</p>') + "</div>"
     + '<button class="btn alt sm" id="ddel" style="margin-top:18px">Delete this deck</button>';
@@ -1235,52 +1284,76 @@ $("wbody").addEventListener("click", async (e) => {
   }
 });
 
-/* ================= SRS review ================= */
-// Same formula as the server (grade 0 = Again, 1 = Good, 2 = Easy)
-function sched(w, g) {
-  let reps = w.reps, ease = w.ease, ivl = w.ivl;
-  if (g === 0) return { ivl: 0, label: "10 min" };
-  if (reps === 0) ivl = g === 2 ? 4 : 1;
-  else if (reps === 1) ivl = g === 2 ? 7 : 3;
-  else ivl = Math.max(ivl + 1, Math.round(ivl * ease * (g === 2 ? 1.3 : 1)));
-  return { ivl, label: ivl + " d" };
+/* ================= SRS review (Anki-style: Again / Hard / Good / Easy) ================= */
+// The server decides when a card comes back and also sends the labels under the buttons (1m 6m 10m 4d).
+// New cards go through the learning steps (1 min, 10 min), then come back after 1 day and the interval grows.
+// A learning card that is due within 20 minutes is shown early when nothing else is left (Anki's "learn ahead").
+const LEARN_AHEAD = 20 * 60000;
+const BTN = [["Again", "g1"], ["Hard", "g2"], ["Good", "g3"], ["Easy", "g4"]];
+let sess = null, rc = null, shown = false, answering = false;
+
+async function startReview(deckId) {
+  pauseP();
+  if (!tdy || Date.now() >= tdy.start + 864e5) await refreshToday();
+  const now = Date.now(), end = dayEnd(), t = tdy, scope = cards.filter((c) => !deckId || c.deck === deckId);
+  const L = scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD);
+  const R = scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.due - b.due).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
+  const N = scope.filter((c) => c.st === 0).sort((a, b) => a.created - b.created || a.id - b.id).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
+  if (!L.length && !R.length && !N.length) return toast("Nothing to review right now.");
+  sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now() };
+  $("rvm").hidden = false; nextCard();
 }
-let rq = [], rtotal = 0, rdone = 0, rc = null, shown = false;
-function startReview(deckId) {
-  const now = Date.now();
-  rq = cards.filter((c) => c.due <= now && (!deckId || c.deck === deckId)).sort((a, b) => a.due - b.due);
-  if (!rq.length) return toast("Nothing to review right now.");
-  rtotal = rq.length; rdone = 0; $("rvm").hidden = false; nextCard();
+function pickCard() {
+  const s = sess, now = Date.now();
+  const due = s.L.filter((c) => c.due <= now).sort((a, b) => a.due - b.due)[0];
+  return due || s.R[0] || s.N[0] || s.L.slice().sort((a, b) => a.due - b.due)[0] || null;
 }
-function nextCard() { if (!rq.length) return finishReview(); rc = rq[0]; shown = false; drawReview(); }
+function nextCard() { rc = pickCard(); if (!rc) return finishReview(); shown = false; answering = false; drawReview(); }
 function drawReview() {
-  const w = rc, r = $("rv"), sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
-  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + "</span><span>" + Math.min(rdone + 1, rtotal) + " / " + rtotal + "</span></div>"
+  const w = rc, s = sess, r = $("rv"), nx = w.nx || [], sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
+  const k = w.st === 0 ? "n" : w.st === 2 ? "r" : "l";
+  const cn = (c, n, t) => '<b class="c' + c + (k === c ? " cur" : "") + '" title="' + t + '">' + n + "</b>";
+  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + '</span><span class="cnt">' + cn("n", s.N.length, "New") + cn("l", s.L.length, "Learning") + cn("r", s.R.length, "To review") + "</span></div>"
     + '<div class="rw">' + esc(w.front) + (w.dir === 0 ? sp : "") + "</div>"
     + (shown
       ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "")
-        + '<div class="gr"><button class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button><button data-g="1">Good<small>' + sched(w, 1).label + '</small></button><button class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
+        + '<div class="gr">' + BTN.map((b, i) => '<button class="' + b[1] + '" data-g="' + (i + 1) + '">' + b[0] + "<small>" + esc(nx[i] || "") + "</small></button>").join("") + "</div>"
       : '<button class="btn" id="rvshow">Show answer</button>');
 }
-function finishReview() {
-  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">Great work. Come back when more cards are due.</p><button class="btn" id="rvx2">Done</button></div>';
+async function answerCard(grade) {
+  const c = rc; if (!c || answering) return;
+  answering = true;
+  document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = true));
+  try {
+    const j = await api("/api/cards/" + c.id + "/review", "POST", { grade });
+    Object.assign(c, j.card);
+    for (const a of [sess.L, sess.R, sess.N]) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
+    if ((c.st === 1 || c.st === 3) && c.due <= Date.now() + LEARN_AHEAD) sess.L.push(c);
+    sess.done++; if (j.today) setToday(j.today);
+    nextCard();
+  } catch (err) { answering = false; document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = false)); toast(err.message); }
 }
-function closeReview() { $("rvm").hidden = true; renderWords(); }
-$("rv").addEventListener("click", async (e) => {
+function finishReview() {
+  const s = sess, t = tdy, now = Date.now(), mins = Math.max(1, Math.round((now - s.t0) / 60000));
+  const later = cards.filter((c) => (!s.deck || c.deck === s.deck) && (c.st === 1 || c.st === 3) && c.due > now).sort((a, b) => a.due - b.due)[0];
+  const wait = later ? Math.max(1, Math.round((later.due - now) / 60000)) : 0;
+  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">' + s.done + " card" + (s.done === 1 ? "" : "s") + " in " + mins + " min"
+    + (t && t.streak ? " · 🔥 " + t.streak + "-day streak" : "") + (wait ? "<br>Next card is due in " + (wait < 60 ? wait + " min" : Math.round(wait / 60) + " h") : "") + '</p><button class="btn" id="rvx2">Done</button></div>';
+}
+function closeReview() { $("rvm").hidden = true; sess = null; rc = null; renderWords(); paintToday(); }
+$("rv").addEventListener("click", (e) => {
   const t = e.target;
   if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
   if (t.closest("#rvsay")) return say(enOf(rc));
   if (t.closest("#rvshow")) { shown = true; return drawReview(); }
-  const g = t.closest("[data-g]");
-  if (g && rc) {
-    const grade = +g.dataset.g, cardNow = rc; g.disabled = true;
-    try {
-      const j = await api("/api/cards/" + cardNow.id + "/review", "POST", { grade });
-      const k = cards.findIndex((x) => x.id === cardNow.id); if (k >= 0) cards[k] = Object.assign(cards[k], j.card);
-      rq.shift(); if (grade === 0 && k >= 0) rq.push(cards[k]); else rdone++;
-      nextCard();
-    } catch (err) { g.disabled = false; toast(err.message); }
-  }
+  const g = t.closest("[data-g]"); if (g) answerCard(+g.dataset.g);
+});
+document.addEventListener("keydown", (e) => { // desktop: Space / Enter = show answer, then 1-4 (Space = Good)
+  if ($("rvm").hidden || !rc || !sess || e.target.matches("input,textarea")) return;
+  const k = e.key, ok = k === " " || k === "Enter";
+  if (!shown && ok) { e.preventDefault(); e.stopPropagation(); shown = true; drawReview(); }
+  else if (shown && /^[1-4]$/.test(k)) { e.preventDefault(); e.stopPropagation(); answerCard(+k); }
+  else if (shown && ok) { e.preventDefault(); e.stopPropagation(); answerCard(3); }
 });
 $("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
 
@@ -1309,6 +1382,116 @@ document.addEventListener("touchend", (e) => {
   if (n >= 0 && n < TABS.length) nav(TABS[n]);
 }, { passive: true });
 document.addEventListener("touchcancel", () => { sw = null; }, { passive: true });
+
+/* ================= today: daily goal, streak, cards due ================= */
+const DAYMS = 864e5;
+const pts = (t) => t.ans + t.saved + Math.floor(t.watch / 60); // 1 point = a card answered, a word saved, or a minute of video
+const dayEnd = () => { let e = tdy ? tdy.start + DAYMS : Date.now() + DAYMS; while (e <= Date.now()) e += DAYMS; return e; }; // when the study day ends (04:00)
+function dueCounts(list) { // how many cards a study session would show, with the daily limits applied (like Anki)
+  const now = Date.now(), end = dayEnd(), t = tdy;
+  let n = 0, l = 0, r = 0;
+  for (const c of list) { if (c.st === 0) n++; else if (c.st === 2) { if (c.due < end) r++; } else if (c.due <= now) l++; }
+  n = Math.min(n, t ? Math.max(0, t.newMax - t.newc) : n); r = Math.min(r, t ? Math.max(0, t.revMax - t.revc) : r);
+  return { n, l, r, total: n + l + r };
+}
+function paintToday() {
+  const t = tdy, chip = $("stk");
+  chip.hidden = !t; $("tday").hidden = !t || !$("stage").hidden;
+  if (!t) return;
+  const p = pts(t), done = p >= t.goal, q = dueCounts(cards);
+  chip.classList.toggle("off", !t.active); $("sk").textContent = t.streak;
+  $("rf").style.strokeDashoffset = String(113.1 * (1 - Math.min(1, p / t.goal)));
+  $("ring").classList.toggle("full", done); $("rn").textContent = p;
+  $("rt").textContent = done ? "Daily goal reached 🎯" : "Daily goal";
+  $("rs").textContent = (done ? p + " points today" : p + " of " + t.goal + " points")
+    + (t.streak ? " · 🔥 " + t.streak + "-day streak" + (t.active ? "" : ". Do one thing today to keep it.") : t.active ? "" : ". Learn something today to start a streak.");
+  $("trv").hidden = !q.total; $("trv").textContent = "Review " + q.total;
+  $("s3").textContent = t.streak; $("s4").textContent = t.best;
+  document.querySelectorAll("#gl .chip").forEach((b) => b.classList.toggle("on", +b.dataset.goal === t.goal));
+}
+function setToday(t) {
+  if (!t) return;
+  const was = tdy, same = was && was.day === t.day;
+  tdy = t; paintToday();
+  if (!same) return;
+  const before = pts(was), now = pts(t);
+  if (now > before && before < was.goal && now >= t.goal) toast("🎯 Daily goal reached!");
+  else if (!was.active && t.active) { const c = $("stk"); c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); toast("🔥 " + t.streak + "-day streak!"); }
+}
+async function refreshToday() { try { const m = await api("/api/me"); stats = m.stats; setToday(m.today); paintStats(); } catch (e) {} }
+$("trv").onclick = () => startReview(0);
+$("stk").onclick = () => nav("profile");
+$("gl").innerHTML = [5, 10, 20, 30, 50].map((n) => '<button class="chip" data-goal="' + n + '">' + n + "</button>").join("");
+$("gl").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-goal]"); if (!b) return;
+  try { const j = await api("/api/goal", "PUT", { goal: +b.dataset.goal }); setToday(j.today); toast("Daily goal: " + j.today.goal + " points"); } catch (err) { toast(err.message); }
+});
+
+/* ================= continue watching + video progress ================= */
+const resumeAt = (key) => { const r = recent.find((v) => v.key === key); return r && r.pos > 5 && !(r.dur && r.pos > r.dur - 8) ? r.pos : 0; };
+function paintCont() {
+  const box = $("cont"); box.hidden = !recent.length || !$("stage").hidden;
+  if (box.hidden) return;
+  $("contl").innerHTML = recent.slice(0, 8).map((v, i) => {
+    const fin = v.dur && v.pos > v.dur - 8, pct = fin ? 100 : v.dur ? Math.min(100, Math.round((v.pos / v.dur) * 100)) : 0;
+    const th = v.kind === "yt" ? '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + esc(v.key) + '/mqdefault.jpg">' : "▶";
+    const sub = fin ? "Watched ✓" : v.pos > 5 ? "Continue at " + fmt(v.pos) + (v.dur ? " / " + fmt(v.dur) : "") : "Not started";
+    return '<button class="cv" data-i="' + i + '"><span class="th">' + th + '</span><span class="ct"><b>' + esc(v.title || (v.kind === "yt" ? "YouTube video" : "Video")) + "</b><span>" + sub + (v.kind === "yt" ? "" : " · pick the file again") + '</span><span class="bar"><i style="width:' + pct + '%"></i></span></span></button>';
+  }).join("");
+}
+$("contl").addEventListener("click", (e) => {
+  const b = e.target.closest(".cv"), v = b && recent[+b.dataset.i]; if (!v) return;
+  if (v.kind === "yt") { $("url").value = "https://youtu.be/" + v.key; $("goyt").click(); return; }
+  toast("Pick “" + (v.title || "the file") + "” again to continue");
+  $(/\.(mp3|m4a|wav|ogg|aac|opus|flac)$/i.test(v.title || "") ? "afile" : "file").click();
+});
+$("closev").onclick = () => { resetStage(); paintToday(); paintCont(); };
+
+let pAcc = 0, pLast = 0, pSent = 0; // seconds watched since the last save, last tick, last save
+function flush(ka) { // save the place where the video stopped and the seconds watched (they count for the daily goal and the streak)
+  const c = cur; if (!c || !token || !c.key) return;
+  const watch = Math.round(pAcc); pAcc = 0;
+  let pos = 0, dur = 0;
+  try { pos = time() || 0; dur = (kind === "yt" ? (yt && yt.getDuration ? yt.getDuration() : 0) : player.duration) || 0; } catch (e) {}
+  if (!(pos >= 1) && !watch) return;
+  const body = { watch };
+  if (pos >= 1) { body.key = c.key; body.pos = pos; body.dur = dur; const r = recent.find((v) => v.key === c.key); if (r) { r.pos = pos; if (dur) r.dur = dur; } }
+  fetch("/api/progress", { method: "PUT", keepalive: !!ka, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(body) })
+    .then((x) => (x.ok ? x.json() : null)).then((j) => { if (j && j.today) setToday(j.today); }).catch(() => {});
+}
+setInterval(() => {
+  if (!cur || $("app").hidden || $("stage").hidden) { pLast = 0; return; }
+  const now = Date.now();
+  if (playing()) {
+    if (pLast) pAcc += Math.min(3, (now - pLast) / 1000); else pSent = now;
+    pLast = now;
+    if (now - pSent >= 15000) { pSent = now; flush(); }
+  } else if (pLast) { pLast = 0; flush(); } // just paused: save the place
+  if (cur.yt && cur.done && !cur.titled && yt && yt.getVideoData) { // give a YouTube video its real title once the player knows it
+    const d = yt.getVideoData();
+    if (d && d.title) { cur.titled = true; api("/api/videos", "POST", { kind: "yt", key: cur.key, title: d.title }).then((j) => { recent = j.videos || recent; }).catch(() => {}); }
+  }
+}, 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") flush(true);
+  else if (tdy && Date.now() >= tdy.start + DAYMS) refreshToday(); // a new study day started while the page was open
+});
+addEventListener("pagehide", () => flush(true));
+
+/* ================= fast translation ================= */
+// The words of the active line (and the next one) are fetched in the background while the video plays,
+// so a tap finds the meaning ready. A line is only fetched after it has been active for 0.7 s (no spam while scrubbing).
+let warmT = 0;
+function warm(i) {
+  clearTimeout(warmT);
+  warmT = setTimeout(() => { if (ai === i && playing()) { if (segs[i]) prefetch(segs[i]); if (segs[i + 1]) prefetch(segs[i + 1]); } }, 700);
+}
+// A tap on a word that is not ready yet: ask for this one word (short, fast) AND for the whole line; the first answer wins.
+function quickWord(k, g, ck) {
+  const one = api("/api/translate", "POST", { word: k, sentence: g.text }).then((r) => { if (!r.meaning) throw new Error("The translator returned nothing."); trc[ck] = trc[ck] || r.meaning; return trc[ck]; });
+  const line = prefetch(g).then(() => { if (!trc[ck]) throw new Error("not in the line"); return trc[ck]; });
+  return Promise.any([one, line]).catch((agg) => { throw (agg && agg.errors && agg.errors[0]) || agg; });
+}
 
 /* ================= boot ================= */
 (async function boot() {
