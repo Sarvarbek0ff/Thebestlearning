@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3b6ef5">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BestLearning">
 <title>TheBestLearning</title>
 <style>
 :root{--bg:#f4f6fb;--card:#fff;--ink:#14213d;--muted:#667394;--line:#e1e6f0;--a:#3b6ef5;--b:#7b4dff;--mark:#ffe27a;--ok:#16a34a;--bad:#d6336c;--grad:linear-gradient(135deg,var(--a),var(--b));--th:calc(56px + env(safe-area-inset-top,0px))}
@@ -261,6 +266,100 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .cnt .cn{color:#0ea5e9}.cnt .cl{color:var(--bad)}.cnt .cr{color:var(--ok)}.cnt b.cur{text-decoration:underline}
 .rv .gr{grid-template-columns:repeat(4,1fr);gap:6px}
 .rv .gr .g1{color:var(--bad)}.rv .gr .g2{color:#d97706}.rv .gr .g3{color:var(--ok)}.rv .gr .g4{color:var(--a)}
+
+/* ---------- My words: filters on ONE line, deck menu, long-press delete, edit pencil ---------- */
+.chips{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips .chip{flex:1 1 auto;padding:7px 6px;font-size:.78rem;white-space:nowrap;text-align:center}
+.dkw{display:flex;align-items:stretch;gap:8px}
+.dkw .dk{flex:1;min-width:0;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.dkw .dtr{display:none;flex:none;width:56px;border-radius:16px;background:var(--bad);color:#fff;font-size:1.35rem}
+.dkw.arm .dtr{display:block;animation:dpop .2s}
+.dkw.arm .dk{outline:2px solid var(--bad);outline-offset:-2px}
+@keyframes dpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.hint{margin:0;color:var(--muted);font-size:.82rem}
+.dmenu{max-width:620px;display:grid;gap:12px}
+.dstat{display:flex;gap:10px}
+.dstat div{flex:1;text-align:center;padding:12px 6px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.dstat b{display:block;font-size:1.5rem;line-height:1.1}.dstat span{font-size:.78rem;color:var(--muted)}
+.dstat .n b{color:#0ea5e9}.dstat .l b{color:#f59e0b}.dstat .r b{color:var(--ok)}
+.dact{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;padding:18px;border-radius:18px;font-weight:700;font-size:1.12rem;transition:transform .12s}
+.dact small{font-weight:500;font-size:.85rem;opacity:.85}
+.dact:active{transform:scale(.985)}
+.dact.pri{background:var(--grad);color:#fff;box-shadow:0 8px 22px rgba(59,110,245,.28)}
+.dact.sec{background:var(--card);border:1px solid var(--line);box-shadow:0 4px 18px rgba(20,33,61,.06)}
+.dlinks{display:flex;gap:10px}.dlinks .btn{flex:1;text-align:center}
+.ed{position:absolute;top:8px;right:44px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;font-size:.95rem;z-index:2}
+.fc .fw{padding-right:72px}
+
+/* ---------- Add / edit dialog ---------- */
+.seg2{display:flex;gap:6px}
+.seg2 button{flex:1;padding:11px 8px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:600;font-size:.95rem;color:var(--ink)}
+.seg2 button.on{background:var(--grad);color:#fff;border-color:transparent}
+.bk{display:flex;gap:8px}.bk input{flex:1;min-width:0}
+.bk button{flex:none;width:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:1.1rem}
+
+/* ---------- Home: install banner, analysis ---------- */
+.inst{display:flex;align-items:center;gap:10px;margin-bottom:12px;padding:12px 14px}
+.inst .ti{flex:1;min-width:0}.inst .ti b{display:block}.inst .ti span{font-size:.85rem;color:var(--muted)}
+.inst .x{width:32px;height:32px;border-radius:50%;color:var(--muted);font-size:1.1rem}
+#ana{max-width:620px;margin-top:14px}
+#ana h3{margin:0;font-size:1rem}
+.anh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.anh span{color:var(--muted);font-size:.82rem}
+.bars{display:flex;align-items:flex-end;gap:4px;height:92px;margin:12px 0 4px}
+.bars i{flex:1;background:var(--line);border-radius:5px 5px 2px 2px;min-height:3px}
+.bars i.on{background:var(--grad)}.bars i.td{outline:2px solid var(--a);outline-offset:1px}
+.bl{display:flex;gap:4px;color:var(--muted);font-size:.68rem;text-align:center}.bl span{flex:1}
+.atl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.atl div{background:var(--bg);border-radius:14px;padding:12px}
+.atl b{display:block;font-size:1.45rem;line-height:1.1}.atl span{font-size:.78rem;color:var(--muted)}
+.ast{margin:14px 0 6px;font-size:.9rem;font-weight:600}
+.stg{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--line);margin:8px 0 6px}
+.stg i{display:block;height:100%}
+.leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:.78rem;color:var(--muted)}.leg b{color:var(--ink)}
+.leg u{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.fcs{display:flex;align-items:flex-end;gap:6px;height:64px;margin-top:8px}
+.fcs div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:.68rem;color:var(--muted);gap:2px}
+.fcs div i{display:block;width:100%;background:var(--a);opacity:.85;border-radius:5px 5px 2px 2px;min-height:2px}
+.weak{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.weak li{display:flex;justify-content:space-between;gap:8px;font-size:.92rem}.weak span{color:var(--muted);white-space:nowrap}
+
+/* ---------- Practice ---------- */
+#prm{z-index:80}
+#pr{max-width:460px;padding:20px 18px 22px;max-height:calc(100dvh - 32px);overflow:auto}
+.pr .pt{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:8px;padding-right:30px}
+.pr .pb{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-bottom:14px}
+.pr .pb i{display:block;height:100%;background:var(--grad);transition:width .3s}
+.pr h3{margin:0 0 6px;font-size:1.15rem}
+.pm{display:grid;gap:10px;margin-top:12px}
+.pm button{display:flex;gap:12px;align-items:center;text-align:left;padding:13px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.pm .ic{font-size:1.5rem;width:34px;text-align:center;flex:none}
+.pm b{display:block}.pm small{display:block;color:var(--muted);font-size:.8rem;line-height:1.3}
+.pm button:disabled{opacity:.45;cursor:default}
+.pq{font-size:1.25rem;line-height:1.5;margin:6px 0 10px;font-weight:600;overflow-wrap:anywhere}
+.pq u{display:inline-block;min-width:4.5em;border-bottom:3px solid var(--a);text-decoration:none;color:transparent}
+.pq.big{font-size:1.9rem;font-weight:800;display:flex;align-items:center;gap:8px}
+.pf{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:.95rem}
+.pf.ok{background:rgba(22,163,74,.14);color:var(--ok)}.pf.no{background:rgba(214,51,108,.12);color:var(--bad)}
+.pr .row{display:flex;gap:8px;margin-top:12px}.pr .row .btn{flex:1}
+.mt{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:8px}
+.mt button{padding:12px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;min-height:48px;overflow-wrap:anywhere;font-size:.95rem}
+.mt button.sel{border-color:var(--a);background:rgba(59,110,245,.1)}
+.mt button.ok{border-color:var(--ok);background:rgba(22,163,74,.14);color:var(--ok);opacity:.55}
+.mt button.no{border-color:var(--bad);background:rgba(214,51,108,.12);animation:pshake .3s}
+@keyframes pshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.mic{width:84px;height:84px;border-radius:50%;margin:12px auto 6px;display:grid;place-items:center;font-size:2rem;background:var(--grad);color:#fff}
+.mic.rec{animation:ppulse 1s infinite;background:var(--bad)}
+@keyframes ppulse{50%{box-shadow:0 0 0 14px rgba(214,51,108,.18)}}
+.pr .fin{text-align:center;padding:10px 0}.pr .fin .big{font-size:3rem}
+
+/* ---------- Profile: saved videos, install ---------- */
+.sv{display:grid;gap:8px;margin-top:10px}
+.sv .r{display:flex;align-items:center;gap:10px}
+.sv .r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sv .r small{color:var(--muted);white-space:nowrap}
+.sv .r button{padding:6px 12px;border:1px solid var(--line);border-radius:10px;font-size:.85rem}
 </style>
 </head>
 <body class="land">
@@ -311,6 +410,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
   <main>
     <section class="view cur" id="v-videos"><div class="in">
       <div class="top2">
+        <div class="card inst" id="instb" hidden><div class="ti"><b>Install the app</b><span>Open TheBestLearning like a normal app from your home screen.</span></div><button class="btn sm" id="instgo">Install</button><button class="x" id="instx" aria-label="Hide">✕</button></div>
         <div class="card tday" id="tday" hidden>
           <div class="ring" id="ring"><svg viewBox="0 0 44 44"><circle class="rb" cx="22" cy="22" r="18"/><circle class="rf" id="rf" cx="22" cy="22" r="18"/></svg><b id="rn">0</b></div>
           <div class="ti"><b id="rt">Daily goal</b><span id="rs"></span></div>
@@ -318,11 +418,13 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
         </div>
         <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
         <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your gallery</span></div><input id="file" type="file" accept="video/*" hidden></label>
-        <label class="up2">🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
+        <label class="up2" hidden>🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
         <button class="mini" id="stopb" hidden>■ Stop</button>
         <button class="mini" id="closev" hidden>✕ Close video</button>
+        <p class="hint" id="savest" hidden></p>
+        <input id="rfile" type="file" accept="video/*,audio/*" hidden>
         <div class="card" id="paste" hidden>
           <b>Paste the transcript</b>
           <p>On YouTube open the video, tap “…more”, then “Show transcript”. Copy all the text, paste it here and press the button. You can also choose a .srt or .vtt file.</p>
@@ -332,6 +434,7 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
         </div>
       </div>
       <div id="cont" hidden><h3>Continue watching</h3><div id="contl" class="cont"></div></div>
+      <div class="card" id="ana" hidden></div>
       <div id="stage" hidden>
         <div class="left">
           <div id="vwrap">
@@ -356,12 +459,14 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
         <div class="card"><b id="s3">0</b><span>Day streak 🔥</span></div>
         <div class="card"><b id="s4">0</b><span>Best streak</span></div>
       </div>
-      <div class="card" style="margin-bottom:18px"><b>Daily goal</b><p class="sub" style="margin:2px 0 0">1 point = 1 card reviewed, 1 word saved, or 1 minute of video. Any point keeps your streak alive; the goal is your daily target.</p><div class="gl" id="gl"></div></div>
+      <div class="card" style="margin-bottom:18px"><b>Daily goal</b><p class="sub" style="margin:2px 0 0">1 point = 1 card reviewed, 1 word saved, 1 minute of video, or 1 correct practice answer (up to 10 a day). Any point keeps your streak alive; the goal is your daily target.</p><div class="gl" id="gl"></div></div>
+      <div class="card" id="instc" style="margin-bottom:18px" hidden><b>Install as an app</b><p class="sub" id="instt" style="margin:2px 0 10px"></p><button class="btn sm" id="instbtn" hidden>Install</button></div>
+      <div class="card" id="svc" style="margin-bottom:18px" hidden><b>Videos saved on this phone</b><p class="sub" id="svt" style="margin:2px 0 0"></p><div class="sv" id="svl"></div></div>
       <button class="btn alt" id="out">Sign out</button>
     </div></section>
   </main>
   <nav id="nav">
-    <button class="on" data-v="videos"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>Videos</button>
+    <button class="on" data-v="videos"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
     <button data-v="words"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2z"/></svg>My words<span class="nb" id="nb" hidden>0</span></button>
     <button data-v="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
   </nav>
@@ -369,20 +474,20 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 
 <div id="tip" role="dialog" aria-label="Word meaning"></div>
 <div class="modal" id="rvm" hidden><div class="card rv" id="rv"></div></div>
+<div class="modal" id="prm" hidden><div class="card pr" id="pr"></div></div>
 <div class="modal" id="addm" hidden>
   <form class="card" id="addf" novalidate>
-    <div class="ah"><button type="button" id="addx" aria-label="Back">←</button><span>Add</span><button type="submit" id="addok" aria-label="Save card">✓</button></div>
+    <div class="ah"><button type="button" id="addx" aria-label="Back">←</button><span id="addTitle">Add</span><button type="submit" id="addok" aria-label="Save card">✓</button></div>
     <div class="ab">
-      <label class="lb">Type
-        <select id="addType">
-          <option value="basic">Basic · English front, Uzbek back</option>
-          <option value="rev">Basic + reversed · also Uzbek front, English back</option>
-        </select>
-      </label>
-      <label class="lb">Deck <select id="addDeck"></select></label>
+      <div class="lb" id="addTypeBox">Type
+        <div class="seg2" id="addType"><button type="button" data-t="basic" class="on">EN → UZ</button><button type="button" data-t="rev">EN ⇄ UZ</button></div>
+        <p class="hint">⇄ also asks the Uzbek word first.</p>
+      </div>
+      <label class="lb" id="addDeckBox">Deck <select id="addDeck"></select></label>
       <input id="addDeckNew" type="text" maxlength="40" placeholder="New deck name (e.g. Songs)" autocomplete="off" hidden>
-      <label class="lb">Front <input id="addFront" type="text" maxlength="80" autocomplete="off"></label>
-      <label class="lb">Back <input id="addBack" type="text" maxlength="120" autocomplete="off"></label>
+      <label class="lb"><span id="addFl">Front</span> <input id="addFront" type="text" maxlength="80" autocomplete="off" autocapitalize="none"></label>
+      <label class="lb"><span id="addBl">Back</span> <span class="bk"><input id="addBack" type="text" maxlength="120" autocomplete="off"><button type="button" id="addTr" aria-label="Translate" hidden>✨</button></span></label>
+      <label class="lb" id="addSentBox" hidden>Example sentence (optional) <input id="addSent" type="text" maxlength="200" autocomplete="off"></label>
       <p class="ctx" id="addCtx"></p>
       <p id="adderr" role="alert"></p>
     </div>
@@ -492,7 +597,7 @@ async function enter(user) {
 }
 function signedOut() {
   token = null; ls.del("tbl_token"); me = null; decks = []; cards = []; stats = { words: 0, videos: 0 }; tdy = null; recent = [];
-  resetStage(); closeTip(); closeAdd(); $("rvm").hidden = true;
+  resetStage(); closeTip(); closeAdd(); $("rvm").hidden = true; $("prm").hidden = true; pz = null; ana = null;
   $("app").hidden = true; $("pill").hidden = true; $("tlog").hidden = false; $("landing").hidden = false;
   document.body.classList.add("land");
 }
@@ -505,8 +610,8 @@ function go(v) {
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
   closeTip(); window.scrollTo(0, 0);
   if (v === "words") renderWords();
-  if (v === "videos") paintCont();
-  if (v === "profile") paintProfile();
+  if (v === "videos") { paintCont(); loadAna(); }
+  if (v === "profile") { paintProfile(); paintSaved(); paintInst(); }
 }
 document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => go(b.dataset.v)));
 $("pill").onclick = () => go("words");
@@ -645,7 +750,7 @@ async function startFile(f) {
   resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true;
   const url = URL.createObjectURL(f), key = "file:" + f.name + ":" + f.size;
   const mine = (cur = { kind: "file", key, yt: null, url }), my = (job = { stop: false, raw: [] });
-  player.src = url; showStage();
+  player.src = url; showStage(); keepCopy(f, key);
   const at = resumeAt(key);
   if (at) player.addEventListener("loadedmetadata", () => { try { player.currentTime = at; } catch (e) {} toast("Continuing from " + fmt(at)); }, { once: true });
   try {
@@ -1097,7 +1202,7 @@ addEventListener("pointercancel", () => (seeking = false));
 $("seek").addEventListener("input", () => { if (player.duration) player.currentTime = ($("seek").value / 1000) * player.duration; });
 
 /* ================= tooltip: translation, pronunciation, + Save ================= */
-const say = (t) => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
+const say = (t, rate) => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = rate || 0.9; speechSynthesis.speak(u); } catch (e) {} };
 $("stage").addEventListener("click", (e) => {
   const el = e.target.closest(".w"); if (!el) return;
   pauseP(); openTip(el);
@@ -1158,7 +1263,7 @@ async function removeTip() {
 }
 
 /* ================= Add screen (like Anki): Type, Deck, Front, Back ================= */
-let addCtx = null;
+let addCtx = null, addMode = "tip", addId = 0, addT = "basic";
 const deckName = (id) => { const d = decks.find((x) => x.id === id); return d ? d.name : ""; };
 function fillDecks(sel) {
   const s = $("addDeck");
@@ -1166,15 +1271,26 @@ function fillDecks(sel) {
   s.value = decks.some((d) => d.id === sel) ? String(sel) : decks.length ? String(decks[0].id) : "__new";
   deckSel();
 }
-function deckSel() { $("addDeckNew").hidden = $("addDeck").value !== "__new"; }
+function deckSel() { $("addDeckNew").hidden = $("addDeck").value !== "__new" || addMode === "edit"; }
 $("addDeck").onchange = () => { deckSel(); if (!$("addDeckNew").hidden) $("addDeckNew").focus(); };
+function setType(t) { addT = t === "rev" ? "rev" : "basic"; document.querySelectorAll("#addType button").forEach((b) => b.classList.toggle("on", b.dataset.t === addT)); }
+$("addType").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setType(b.dataset.t); });
+function addShow(mode) { // which parts of the dialog are visible: "tip" (from a video), "manual" (typed by hand), "edit"
+  addMode = mode;
+  const tip = mode === "tip", man = mode === "manual", ed = mode === "edit";
+  $("addTitle").textContent = ed ? "Edit word" : "Add";
+  $("addTypeBox").hidden = ed; $("addDeckBox").hidden = ed; if (ed) $("addDeckNew").hidden = true;
+  $("addSentBox").hidden = tip; $("addCtx").hidden = !tip; $("addTr").hidden = !man;
+  $("addFl").textContent = man ? "English word" : "Front"; $("addBl").textContent = man ? "Uzbek meaning" : "Back";
+  $("adderr").textContent = "";
+}
 function openAdd() {
   const s = tipS; if (!s || s.saved) return;
   const back = ($("tm") && $("tm").value.trim()) || "", ctx = (addCtx = { k: s.k, sentence: s.g.text }), pending = s.tr;
-  closeTip();
+  closeTip(); addShow("tip");
   const m = $("addm");
   ($("stage").classList.contains("fs") ? $("stage") : document.body).appendChild(m);
-  $("addType").value = ls.get("tbl_type") === "rev" ? "rev" : "basic";
+  setType(ls.get("tbl_type"));
   fillDecks(+ls.get("tbl_deck") || 0);
   $("addFront").value = s.k; $("addBack").value = back; $("addBack").placeholder = back ? "" : "Translating…";
   $("addCtx").textContent = "“" + s.g.text + "”"; $("adderr").textContent = "";
@@ -1183,36 +1299,71 @@ function openAdd() {
     .catch(() => { if (addCtx === ctx) $("addBack").placeholder = "Type the meaning"; });
   if (!$("addDeckNew").hidden) setTimeout(() => $("addDeckNew").focus(), 80);
 }
+function openAddManual(deckId) { // My words: type a word by hand
+  closeTip(); addCtx = null; addShow("manual");
+  document.body.appendChild($("addm"));
+  setType(ls.get("tbl_type")); fillDecks(deckId || +ls.get("tbl_deck") || 0);
+  $("addFront").value = $("addBack").value = $("addSent").value = ""; $("addBack").placeholder = "";
+  $("addm").hidden = false; setTimeout(() => $("addFront").focus(), 80);
+}
+function openEdit(id) { // the pencil on a flashcard
+  const c = cards.find((x) => x.id === id); if (!c) return;
+  closeTip(); addCtx = null; addShow("edit"); addId = id;
+  document.body.appendChild($("addm"));
+  $("addFront").value = c.front; $("addBack").value = c.back; $("addSent").value = c.sentence || ""; $("addBack").placeholder = "";
+  $("addm").hidden = false; setTimeout(() => $("addFront").focus(), 80);
+}
 function closeAdd() { addCtx = null; $("addm").hidden = true; }
 $("addx").onclick = closeAdd;
 $("addm").addEventListener("mousedown", (e) => { if (e.target === $("addm")) closeAdd(); });
 $("addm").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeAdd(); });
+$("addTr").onclick = async () => { // ✨ translate the English word that was typed
+  const w = $("addFront").value.trim(); if (!w) return $("addFront").focus();
+  const b = $("addTr"); b.disabled = true; $("addBack").placeholder = "Translating…"; $("adderr").textContent = "";
+  try { const r = await api("/api/translate", "POST", { word: w, sentence: $("addSent").value.trim() }); if (r.meaning) $("addBack").value = r.meaning; }
+  catch (err) { $("adderr").textContent = err.message; }
+  finally { b.disabled = false; $("addBack").placeholder = ""; }
+};
 $("addf").onsubmit = async (e) => {
   e.preventDefault();
   const er = (t) => ($("adderr").textContent = t);
-  const front = $("addFront").value.trim(), back = $("addBack").value.trim(), type = $("addType").value, isNew = $("addDeck").value === "__new", newName = $("addDeckNew").value.trim();
+  const front = $("addFront").value.trim(), back = $("addBack").value.trim(), isNew = $("addDeck").value === "__new", newName = $("addDeckNew").value.trim();
   er("");
   if (!front) return er("Front is empty.");
   if (!back) return er("Back is empty. Type the meaning or wait for the translation.");
+  const b = $("addok");
+  if (addMode === "edit") {
+    b.disabled = true;
+    try {
+      await api("/api/cards/" + addId, "PUT", { front, back, sentence: $("addSent").value.trim() });
+      cards = (await api("/api/cards")).cards; renderWords(); markSaved(); closeAdd(); toast("Saved ✓");
+    } catch (err) { er(err.message); }
+    finally { b.disabled = false; }
+    return;
+  }
   if (isNew && !newName) { $("addDeckNew").focus(); return er("Give the new deck a name."); }
-  const b = $("addok"); b.disabled = true;
+  b.disabled = true;
   try {
     let deckId = +$("addDeck").value;
     if (isNew) {
       const d = (await api("/api/decks", "POST", { name: newName })).deck;
       decks = decks.filter((x) => x.id !== d.id).concat(d); deckId = d.id;
     }
-    const j = await api("/api/cards", "POST", { deck_id: deckId, type, front, back, sentence: addCtx ? addCtx.sentence : "" });
+    const sentence = addMode === "tip" ? (addCtx ? addCtx.sentence : "") : $("addSent").value.trim();
+    const j = await api("/api/cards", "POST", { deck_id: deckId, type: addT, front, back, sentence });
     cards = (await api("/api/cards")).cards; stats = j.stats; if (j.today) setToday(j.today);
-    ls.set("tbl_type", type); ls.set("tbl_deck", String(deckId));
-    paintStats(); bump(); markSaved(); closeAdd();
-    toast("Saved to “" + deckName(deckId) + "”");
+    ls.set("tbl_type", addT); ls.set("tbl_deck", String(deckId));
+    paintStats(); bump(); markSaved();
+    if (addMode === "manual") { // stay open, like Anki, so several words can be added in a row
+      toast("Saved to “" + deckName(deckId) + "” ✓");
+      $("addFront").value = $("addBack").value = $("addSent").value = ""; fillDecks(deckId); $("addFront").focus(); renderWords();
+    } else { closeAdd(); toast("Saved to “" + deckName(deckId) + "”"); }
   } catch (err) { er(err.message); }
   finally { b.disabled = false; }
 };
 
 /* ================= My words: decks -> flashcards ================= */
-let openDeck = null, filter = "all";
+let openDeck = null, deckView = "menu", filter = "all"; // deckView: "menu" (Repeat words / Practice) or "list" (all words)
 const isDue = (c) => c.st === 0 || (c.st === 2 ? c.due < dayEnd() : c.due <= Date.now());
 function dueText(c) {
   const now = Date.now();
@@ -1224,46 +1375,86 @@ function dueText(c) {
 const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
 const enOf = (c) => (c.dir === 0 ? c.front : c.back);
 function cardHTML(c) {
-  return '<article class="fc"><button class="del" data-id="' + c.id + '" aria-label="Delete">×</button><div class="fb"><div class="fw">' + esc(c.front)
+  return '<article class="fc"><button class="ed" data-id="' + c.id + '" aria-label="Edit">✎</button><button class="del" data-id="' + c.id + '" aria-label="Delete">×</button><div class="fb"><div class="fw">' + esc(c.front)
     + '<button class="say2" data-w="' + esc(enOf(c)) + '" aria-label="Pronounce">🔊</button></div><div class="fm">' + esc(c.back)
     + '</div><div class="fs2"><span class="bd ' + c.state + '">' + STATE[c.state] + "</span><span>" + (c.dir ? "UZ → EN · " : "EN → UZ · ") + dueText(c) + "</span></div></div></article>";
 }
 function renderWords() {
   const root = $("wbody");
   if (!decks.length && !cards.length) {
-    root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption and press “+ Save”. It will show up here as a flashcard.</p><button class="btn" id="egov">Go to Videos and save your first word</button></div>';
+    root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption and press “+ Save”, or add a word yourself.</p><button class="btn" id="egov">Go to Home and save your first word</button><button class="btn alt" id="eadd" style="margin-top:10px">+ Add a word yourself</button></div>';
     return;
   }
   if (openDeck && !decks.some((d) => d.id === openDeck)) openDeck = null;
-  const now = Date.now();
   if (!openDeck) {
     const due = dueCounts(cards).total;
-    root.innerHTML = '<div class="whead"><h2>' + stats.words + ' Words saved</h2><button class="btn sm" id="rvs"' + (due ? "" : " disabled") + ">" + (due ? "Review " + due + " due" : "Nothing due") + "</button></div>"
+    root.innerHTML = '<div class="whead"><h2>' + stats.words + ' Words saved</h2>' + (due ? '<button class="btn sm" id="rvs">Review ' + due + " due</button>" : "") + '<button class="btn alt sm" id="wadd">+ Add</button></div>'
       + '<div class="dks">' + decks.map((d) => {
         const cs = cards.filter((c) => c.deck === d.id), n = cs.filter((c) => c.dir === 0).length, dd = dueCounts(cs).total;
-        return '<button class="dk" data-d="' + d.id + '"><span class="dn">' + esc(d.name) + '</span><span class="dm">' + n + " word" + (n === 1 ? "" : "s") + "</span>" + (dd ? '<span class="bd due">' + dd + " due</span>" : "") + "</button>";
-      }).join("") + "</div>";
+        return '<div class="dkw" data-d="' + d.id + '"><button class="dk" data-d="' + d.id + '"><span class="dn">' + esc(d.name) + '</span><span class="dm">' + n + " word" + (n === 1 ? "" : "s") + "</span>" + (dd ? '<span class="bd due">' + dd + " due</span>" : "") + '</button><button class="dtr" data-d="' + d.id + '" aria-label="Delete deck">🗑</button></div>';
+      }).join("") + '</div><p class="hint" style="margin-top:12px">Tip: press and hold a deck to delete it.</p>';
     return;
   }
-  const d = decks.find((x) => x.id === openDeck), all = cards.filter((c) => c.deck === d.id);
+  const d = decks.find((x) => x.id === openDeck), all = cards.filter((c) => c.deck === d.id), words = all.filter((c) => c.dir === 0).length;
+  if (deckView === "menu") {
+    const q = dueCounts(all);
+    root.innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn alt sm" id="wadd">+ Add</button></div>'
+      + '<div class="dmenu"><div class="dstat"><div class="n"><b>' + q.n + '</b><span>New</span></div><div class="l"><b>' + q.l + '</b><span>Learning</span></div><div class="r"><b>' + q.r + "</b><span>To review</span></div></div>"
+      + '<button class="dact pri" id="drep">Repeat words<small>' + (q.total ? q.total + " card" + (q.total === 1 ? "" : "s") + " to review now" : "Nothing due · opens all " + words + " words") + "</small></button>"
+      + '<button class="dact sec" id="dprac">Practice<small>Fill the blank, match pairs, listen &amp; type, say it</small></button>'
+      + '<div class="dlinks"><button class="btn alt sm" id="dlist">All words · ' + words + "</button></div></div>";
+    return;
+  }
   const cnt = { all: all.length, due: 0, new: 0, learning: 0, mastered: 0 };
   all.forEach((c) => { cnt[c.state]++; if (isDue(c)) cnt.due++; });
-  const sd = dueCounts(all).total;
   const list = all.filter((c) => filter === "all" || (filter === "due" ? isDue(c) : c.state === filter));
   const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " " + cnt[k] + "</button>";
-  $("wbody").innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn sm" id="rvs"' + (sd ? "" : " disabled") + ">" + (sd ? "Study " + sd + " due" : "Nothing due") + "</button></div>"
+  root.innerHTML = '<div class="whead"><button class="back" id="dback" aria-label="Back">←</button><h2>' + esc(d.name) + '</h2><button class="btn sm" id="wadd">+ Add</button></div>'
     + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + "</div>"
     + '<div class="grid">' + (list.length ? list.map(cardHTML).join("") : '<p class="sub">No cards here yet.</p>') + "</div>"
     + '<button class="btn alt sm" id="ddel" style="margin-top:18px">Delete this deck</button>';
 }
+
+/* press and hold a deck: a trash button appears next to it */
+let lp = null;
+const disarm = () => document.querySelectorAll(".dkw.arm").forEach((x) => x.classList.remove("arm"));
+function arm(w) { disarm(); w.classList.add("arm"); try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} }
+$("wbody").addEventListener("pointerdown", (e) => {
+  const dk = e.target.closest(".dk");
+  if (lp) clearTimeout(lp.t);
+  if (!dk || e.button > 0) { lp = null; return; }
+  const w = dk.parentNode; lp = { x: e.clientX, y: e.clientY, fired: false, up: 0 };
+  const me3 = lp; lp.t = setTimeout(() => { if (lp === me3) { me3.fired = true; arm(w); } }, 520);
+});
+$("wbody").addEventListener("pointermove", (e) => { if (lp && !lp.fired && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; } });
+["pointerup", "pointercancel"].forEach((ev) => $("wbody").addEventListener(ev, () => { if (lp) { clearTimeout(lp.t); if (lp.fired) lp.up = Date.now(); } }));
+$("wbody").addEventListener("contextmenu", (e) => { const dk = e.target.closest(".dk"); if (dk) { e.preventDefault(); arm(dk.parentNode); } });
+async function deleteDeck(id) {
+  const d = decks.find((x) => x.id === id); if (!d) return;
+  if (!confirm("Delete “" + d.name + "” and all its words?")) return disarm();
+  try {
+    const j = await api("/api/decks/" + id, "DELETE");
+    cards = cards.filter((c) => c.deck !== id); decks = decks.filter((x) => x.id !== id);
+    if (openDeck === id) openDeck = null;
+    stats = j.stats; paintStats(); renderWords(); markSaved(); toast("Deck deleted");
+  } catch (err) { toast(err.message); }
+}
 $("wbody").addEventListener("click", async (e) => {
   const t = e.target;
+  if (lp && lp.fired && (!lp.up || Date.now() - lp.up < 500)) { lp = null; return; } // this click is only the end of the long press
+  const tr = t.closest(".dtr"); if (tr) return deleteDeck(+tr.dataset.d);
+  if (!t.closest(".dkw")) disarm();
   if (t.closest("#egov")) return go("videos");
-  const dk = t.closest(".dk"); if (dk) { openDeck = +dk.dataset.d; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
-  if (t.closest("#dback")) { openDeck = null; return renderWords(); }
+  if (t.closest("#eadd") || t.closest("#wadd")) return openAddManual(openDeck || 0);
+  const dk = t.closest(".dk"); if (dk) { if (dk.parentNode.classList.contains("arm")) return disarm(); openDeck = +dk.dataset.d; deckView = "menu"; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
+  if (t.closest("#dback")) { if (deckView === "list") deckView = "menu"; else openDeck = null; window.scrollTo(0, 0); return renderWords(); }
   const ch = t.closest(".chip"); if (ch) { filter = ch.dataset.f; return renderWords(); }
-  if (t.closest("#rvs")) return startReview(openDeck);
+  if (t.closest("#rvs")) return startReview(openDeck || 0);
+  if (t.closest("#drep")) { if (dueCounts(cards.filter((c) => c.deck === openDeck)).total) return startReview(openDeck); deckView = "list"; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
+  if (t.closest("#dlist")) { deckView = "list"; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
+  if (t.closest("#dprac")) return openPractice(openDeck);
   const sy = t.closest(".say2"); if (sy) return say(sy.dataset.w);
+  const ed = t.closest(".ed"); if (ed) return openEdit(+ed.dataset.id);
   const d = t.closest(".del");
   if (d) {
     const id = +d.dataset.id, c = cards.find((x) => x.id === id);
@@ -1274,14 +1465,7 @@ $("wbody").addEventListener("click", async (e) => {
     } catch (err) { toast(err.message); }
     return;
   }
-  if (t.closest("#ddel")) {
-    if (!confirm("Delete this deck and all its cards?")) return;
-    try {
-      const j = await api("/api/decks/" + openDeck, "DELETE");
-      cards = cards.filter((c) => c.deck !== openDeck); decks = decks.filter((x) => x.id !== openDeck);
-      openDeck = null; stats = j.stats; paintStats(); renderWords(); markSaved();
-    } catch (err) { toast(err.message); }
-  }
+  if (t.closest("#ddel")) deleteDeck(openDeck);
 });
 
 /* ================= SRS review (Anki-style: Again / Hard / Good / Easy) ================= */
@@ -1385,7 +1569,7 @@ document.addEventListener("touchcancel", () => { sw = null; }, { passive: true }
 
 /* ================= today: daily goal, streak, cards due ================= */
 const DAYMS = 864e5;
-const pts = (t) => t.ans + t.saved + Math.floor(t.watch / 60); // 1 point = a card answered, a word saved, or a minute of video
+const pts = (t) => t.ans + t.saved + Math.floor(t.watch / 60) + (t.prac || 0); // 1 point = a card answered, a word saved, a minute of video, or a correct practice answer
 const dayEnd = () => { let e = tdy ? tdy.start + DAYMS : Date.now() + DAYMS; while (e <= Date.now()) e += DAYMS; return e; }; // when the study day ends (04:00)
 function dueCounts(list) { // how many cards a study session would show, with the daily limits applied (like Anki)
   const now = Date.now(), end = dayEnd(), t = tdy;
@@ -1430,22 +1614,84 @@ $("gl").addEventListener("click", async (e) => {
 /* ================= continue watching + video progress ================= */
 const resumeAt = (key) => { const r = recent.find((v) => v.key === key); return r && r.pos > 5 && !(r.dur && r.pos > r.dur - 8) ? r.pos : 0; };
 function paintCont() {
+  paintAna(); paintInst();
   const box = $("cont"); box.hidden = !recent.length || !$("stage").hidden;
   if (box.hidden) return;
   $("contl").innerHTML = recent.slice(0, 8).map((v, i) => {
     const fin = v.dur && v.pos > v.dur - 8, pct = fin ? 100 : v.dur ? Math.min(100, Math.round((v.pos / v.dur) * 100)) : 0;
     const th = v.kind === "yt" ? '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/' + esc(v.key) + '/mqdefault.jpg">' : "▶";
     const sub = fin ? "Watched ✓" : v.pos > 5 ? "Continue at " + fmt(v.pos) + (v.dur ? " / " + fmt(v.dur) : "") : "Not started";
-    return '<button class="cv" data-i="' + i + '"><span class="th">' + th + '</span><span class="ct"><b>' + esc(v.title || (v.kind === "yt" ? "YouTube video" : "Video")) + "</b><span>" + sub + (v.kind === "yt" ? "" : " · pick the file again") + '</span><span class="bar"><i style="width:' + pct + '%"></i></span></span></button>';
+    const sv = v.kind !== "yt" && OPFS && savedMeta(v.key);
+    return '<button class="cv" data-i="' + i + '"><span class="th">' + th + '</span><span class="ct"><b>' + esc(v.title || (v.kind === "yt" ? "YouTube video" : "Video")) + "</b><span>" + sub + (v.kind === "yt" ? "" : sv ? " · saved on this phone" : " · pick the file again") + '</span><span class="bar"><i style="width:' + pct + '%"></i></span></span></button>';
   }).join("");
 }
 $("contl").addEventListener("click", (e) => {
   const b = e.target.closest(".cv"), v = b && recent[+b.dataset.i]; if (!v) return;
   if (v.kind === "yt") { $("url").value = "https://youtu.be/" + v.key; $("goyt").click(); return; }
-  toast("Pick “" + (v.title || "the file") + "” again to continue");
-  $(/\.(mp3|m4a|wav|ogg|aac|opus|flac)$/i.test(v.title || "") ? "afile" : "file").click();
+  openRecentFile(v);
 });
-$("closev").onclick = () => { resetStage(); paintToday(); paintCont(); };
+$("closev").onclick = () => { resetStage(); paintToday(); paintCont(); loadAna(); };
+
+/* ================= saved copies of videos (the private storage of this site on the phone: OPFS) =================
+   A video you open is copied there once, so "Continue watching" can reopen it in ONE tap, at the second where it stopped,
+   without the gallery. If there is no copy (or the browser cleared it) the file is asked again and checked: it must be the same file. */
+const OPFS = !!(navigator.storage && navigator.storage.getDirectory);
+const svGet = () => { try { return JSON.parse(ls.get("tbl_saved") || "{}") || {}; } catch (e) { return {}; } };
+const svSet = (o) => ls.set("tbl_saved", JSON.stringify(o));
+const savedMeta = (key) => svGet()[key] || null;
+const hashKey = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+const mb = (n) => (n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(n / 1e6)) + " MB");
+let copying = null, pendingKey = null;
+async function keepCopy(f, key) {
+  if (!OPFS || savedMeta(key) || copying === key) return;
+  const mark = (t) => { const el = $("savest"); el.hidden = !t; el.textContent = t || ""; };
+  let root = null, name = "";
+  copying = key;
+  try {
+    if (navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota && e.quota - (e.usage || 0) < f.size + 80e6) { toast("Not enough space to keep a copy of this video."); return; } }
+    if (navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    name = "v" + hashKey(key) + "_" + f.size;
+    mark("Saving a copy on this phone, so you can reopen it in one tap…");
+    root = await navigator.storage.getDirectory();
+    const fh = await root.getFileHandle(name, { create: true }), w = await fh.createWritable();
+    await f.stream().pipeTo(w);
+    const all = svGet(); all[key] = { n: f.name, s: f.size, t: f.type || "video/mp4", m: f.lastModified || 0, f: name, at: Date.now() }; svSet(all);
+    toast("Saved on this phone ✓"); paintCont();
+  } catch (e) { if (root && name) { try { await root.removeEntry(name); } catch (x) {} } }
+  finally { copying = null; mark(""); }
+}
+async function openRecentFile(v) {
+  const m = savedMeta(v.key);
+  if (m && OPFS) {
+    try {
+      const root = await navigator.storage.getDirectory(), blob = await (await root.getFileHandle(m.f)).getFile();
+      if (blob.size === m.s) return startFile(new File([blob], m.n, { type: m.t, lastModified: m.m }));
+    } catch (e) {}
+    const all = svGet(); delete all[v.key]; svSet(all); paintCont(); // the copy is gone (storage was cleared)
+  }
+  pendingKey = v;
+  status("Pick “" + (v.title || "the same file") + "” again to continue.");
+  $("rfile").click();
+}
+$("rfile").onchange = (e) => {
+  const f = e.target.files[0], v = pendingKey; e.target.value = ""; pendingKey = null;
+  if (!f) return;
+  if (v && "file:" + f.name + ":" + f.size !== v.key) { const msg = "That is a different file. Please pick “" + (v.title || "the video you closed") + "”."; status(msg, "bad"); return toast(msg); }
+  startFile(f);
+};
+async function paintSaved() {
+  const card = $("svc"); card.hidden = !OPFS;
+  if (!OPFS) return;
+  const all = svGet(), keys = Object.keys(all), tot = keys.reduce((n, k) => n + (all[k].s || 0), 0);
+  $("svt").textContent = keys.length ? keys.length + " video" + (keys.length === 1 ? "" : "s") + " · " + mb(tot) + ". Open them in one tap from Home → Continue watching." : "Videos you open are kept here, so you can reopen them in one tap.";
+  $("svl").innerHTML = keys.map((k) => '<div class="r"><span>' + esc(all[k].n) + "</span><small>" + mb(all[k].s || 0) + '</small><button data-k="' + esc(k) + '">Remove</button></div>').join("");
+}
+$("svl").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-k]"); if (!b) return;
+  const all = svGet(), m = all[b.dataset.k]; if (!m) return;
+  try { const root = await navigator.storage.getDirectory(); await root.removeEntry(m.f); } catch (x) {}
+  delete all[b.dataset.k]; svSet(all); paintSaved(); paintCont(); toast("Removed from this phone");
+});
 
 let pAcc = 0, pLast = 0, pSent = 0; // seconds watched since the last save, last tick, last save
 function flush(ka) { // save the place where the video stopped and the seconds watched (they count for the daily goal and the streak)
@@ -1492,6 +1738,259 @@ function quickWord(k, g, ck) {
   const line = prefetch(g).then(() => { if (!trc[ck]) throw new Error("not in the line"); return trc[ck]; });
   return Promise.any([one, line]).catch((agg) => { throw (agg && agg.errors && agg.errors[0]) || agg; });
 }
+
+/* ================= Home: analysis ================= */
+let ana = null;
+async function loadAna() { if (!token) return; try { ana = await api("/api/analysis"); paintAna(); } catch (e) {} }
+function paintAna() {
+  const box = $("ana"), a = ana;
+  box.hidden = !a || $("app").hidden || !$("stage").hidden;
+  if (box.hidden) return;
+  const tot = a.days.reduce((x, d) => x + d.pts, 0);
+  if (!tot && !a.words) { box.innerHTML = "<h3>Analysis</h3><p class=\"sub\" style=\"margin:6px 0 0\">Your progress will show up here after you learn something today.</p>"; return; }
+  const mx = Math.max(5, ...a.days.map((d) => d.pts)), L = "SMTWTFS", diff = a.week.now - a.week.prev;
+  const c = a.counts, wt = Math.max(1, a.words), seg = (n, col) => (n ? '<i style="width:' + (n / wt) * 100 + "%;background:" + col + '"></i>' : "");
+  const fmx = Math.max(1, ...a.forecast);
+  box.innerHTML = '<div class="anh"><h3>Analysis</h3><span>' + a.week.now + " points this week" + (a.week.prev ? " · " + (diff >= 0 ? "↑ " : "↓ ") + Math.abs(diff) + " vs last week" : "") + "</span></div>"
+    + '<div class="bars" role="img" aria-label="Points per day, last 14 days">' + a.days.map((d, i) => '<i class="' + (d.pts ? "on" : "") + (i === 13 ? " td" : "") + '" style="height:' + Math.max(3, Math.round((d.pts / mx) * 100)) + '%" title="' + d.pts + ' points"></i>').join("") + "</div>"
+    + '<div class="bl">' + a.days.map((d) => "<span>" + L[(d.day + 4) % 7] + "</span>").join("") + "</div>"
+    + '<div class="atl"><div><b>' + (a.retention == null ? "–" : a.retention + "%") + "</b><span>Remembered when reviewing (30 days)</span></div><div><b>" + a.minutes7 + ' min</b><span>Video watched this week</span></div>'
+    + "<div><b>" + a.reviews30 + "</b><span>Cards reviewed (30 days)</span></div><div><b>" + a.words + "</b><span>Words saved</span></div></div>"
+    + (a.words ? '<div class="ast">Your words</div><div class="stg">' + seg(c.new, "#0ea5e9") + seg(c.learning, "#f59e0b") + seg(c.young, "var(--a)") + seg(c.mastered, "var(--ok)") + '</div><div class="leg"><span><u style="background:#0ea5e9"></u>New <b>' + c.new + '</b></span><span><u style="background:#f59e0b"></u>Learning <b>' + c.learning + '</b></span><span><u style="background:var(--a)"></u>Young <b>' + c.young + '</b></span><span><u style="background:var(--ok)"></u>Mastered <b>' + c.mastered + "</b></span></div>" : "")
+    + (a.forecast.some((n) => n) ? '<div class="ast">Cards coming up (next 7 days)</div><div class="fcs">' + a.forecast.map((n, i) => "<div>" + (n ? n : "") + '<i style="height:' + Math.max(2, Math.round((n / fmx) * 44)) + 'px"></i>' + (i ? L[(a.today + i + 4) % 7] : "Today") + "</div>").join("") + "</div>" : "")
+    + (a.weak.length ? '<div class="ast">Words you forget most</div><ul class="weak">' + a.weak.map((w) => "<li><b>" + esc(w.en) + "</b> <span>" + esc(w.uz) + " · " + w.lapses + "×</span></li>").join("") + "</ul>" : "");
+}
+
+/* ================= Practice: fill the blank, match pairs, listen & type, say it =================
+   Practice does NOT touch the review schedule (that stays with "Repeat words"). Every correct answer is 1 point for the daily goal
+   and the streak, up to 10 a day (the server counts and limits them). */
+let pz = null, rec = null;
+const PX = '<button class="cx" id="prx" aria-label="Close">×</button>';
+const n2 = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const wordsOf = (d) => cards.filter((c) => c.dir === 0 && c.deck === d);
+const lev = (a, b) => { let p = Array.from({ length: b.length + 1 }, (_, j) => j); for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; } return p[b.length]; };
+const canSpeak = () => "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
+const canMic = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+function blankOf(c) { // the saved word inside its sentence (walk -> "walked"), or null when the sentence does not contain it
+  const s = c.sentence; if (!s) return null;
+  const w = c.front.trim(), e2 = w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = (p) => new RegExp("(^|[^A-Za-z'])(" + p + ")(?=$|[^A-Za-z'])", "i");
+  const m = s.match(re(e2)) || (/^[A-Za-z]+$/.test(w) ? s.match(re(e2 + "[a-z]{0,4}")) : null);
+  if (!m) return null;
+  const at = m.index + m[1].length;
+  return { pre: s.slice(0, at), ans: m[2], post: s.slice(at + m[2].length) };
+}
+const MODES = [["mix", "🎯", "Mix", "A bit of everything"], ["fill", "✏️", "Fill the blank", "Finish the sentence with the missing word"], ["match", "🔗", "Match pairs", "Connect English words with their meanings"], ["dict", "🎧", "Listen & type", "Hear the word and write it"], ["say", "🎤", "Say it", "AI checks that you can be understood"]];
+function modeWhy(m, ws, fills) {
+  if (!ws) return "Add words to this deck first";
+  if (m === "fill" && !fills) return "Needs a saved word with an example sentence";
+  if (m === "match" && ws < 2) return "Needs at least 2 words";
+  if (m === "dict" && !canSpeak()) return "This browser cannot speak English";
+  if (m === "say" && !canMic()) return "This browser cannot use the microphone";
+  if (m === "mix" && ws < 2 && !fills && !canSpeak()) return "Add more words first";
+  return "";
+}
+function openPractice(deck) { pz = { deck, items: [], i: 0, ok: 0, tot: 0, pend: 0, mode: "mix", cur: null, done: false }; $("prm").hidden = false; pzMenu(); }
+function closePractice() {
+  if (pz) pzSend();
+  if (rec) { try { rec.stop(); } catch (e) {} }
+  try { speechSynthesis.cancel(); } catch (e) {}
+  $("prm").hidden = true; pz = null; renderWords(); paintToday();
+}
+function pzMenu() {
+  const ws = wordsOf(pz.deck), fills = ws.filter(blankOf).length, t = tdy, left = t ? Math.max(0, t.pracMax - (t.prac || 0)) : 0;
+  $("pr").innerHTML = PX + "<h3>" + esc(deckName(pz.deck)) + ' · Practice</h3><p class="sub" style="margin:0">Practice does not change your review schedule. '
+    + (left ? "You can still earn " + left + " point" + (left === 1 ? "" : "s") + " today (1 per correct answer)." : "Today’s 10 practice points are done 🎯 You can still practise for fun.") + '</p><div class="pm">'
+    + MODES.map((m) => { const why = modeWhy(m[0], ws.length, fills); return '<button data-m="' + m[0] + '"' + (why ? " disabled" : "") + '><span class="ic">' + m[1] + "</span><span><b>" + m[2] + "</b><small>" + (why || m[3]) + "</small></span></button>"; }).join("") + "</div>";
+}
+function buildItems(mode) {
+  const ws = shuffle(wordsOf(pz.deck)), fills = ws.map((c) => ({ c, b: blankOf(c) })).filter((x) => x.b), items = [];
+  const pairs = (a) => (a.length >= 2 ? [{ t: "match", cs: a }] : []);
+  if (mode === "fill") fills.slice(0, 8).forEach((x) => items.push({ t: "fill", c: x.c, b: x.b }));
+  else if (mode === "dict") ws.slice(0, 8).forEach((c) => items.push({ t: "dict", c }));
+  else if (mode === "say") ws.slice(0, 6).forEach((c) => items.push({ t: "say", c }));
+  else if (mode === "match") { items.push(...pairs(ws.slice(0, 6))); items.push(...pairs(ws.slice(6, 12))); }
+  else {
+    items.push(...pairs(ws.slice(0, 5)));
+    const rest = fills.slice(0, 4).map((x) => ({ t: "fill", c: x.c, b: x.b })), used = new Set(rest.map((x) => x.c.id));
+    const dict = canSpeak() ? ws.filter((c) => !used.has(c.id)).slice(0, 4).map((c) => ({ t: "dict", c })) : [];
+    items.push(...shuffle(rest.concat(dict)));
+  }
+  return items;
+}
+function pzStart(mode) {
+  pz.mode = mode; pz.items = buildItems(mode); pz.i = 0; pz.ok = 0; pz.tot = 0;
+  if (!pz.items.length) return toast("Nothing to practise here yet.");
+  pzDraw();
+}
+const pzHead = () => PX + '<div class="pt"><span>' + (pz.i + 1) + " / " + pz.items.length + "</span><span>✓ " + pz.ok + '</span></div><div class="pb"><i style="width:' + Math.round((pz.i / pz.items.length) * 100) + '%"></i></div>';
+const pzIn = '<input id="pin" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" style="margin-top:12px">';
+function pzDraw() {
+  if (!pz) return;
+  const it = pz.items[pz.i]; if (!it) return pzFinish();
+  pz.cur = it; pz.done = false; const r = $("pr");
+  if (it.t === "fill") {
+    r.innerHTML = pzHead() + '<p class="sub" style="margin-bottom:4px">Fill in the blank</p><p class="pq">' + esc(it.b.pre) + "<u>_____</u>" + esc(it.b.post) + '</p><p class="hint">Meaning: <b>' + esc(it.c.back) + "</b></p>" + pzIn
+      + '<div id="pfb"></div><div class="row" id="prow"><button class="btn alt" id="pskip">I don’t know</button><button class="btn" id="pchk">Check</button></div>';
+    $("pin").placeholder = "Type the missing word";
+  } else if (it.t === "dict") {
+    r.innerHTML = pzHead() + '<p class="sub" style="margin-bottom:4px">Listen and type what you hear</p><div class="row"><button class="btn alt" id="pplay">🔊 Play</button><button class="btn alt" id="pslow">🐢 Slow</button></div>' + pzIn
+      + '<div id="pfb"></div><div class="row" id="prow"><button class="btn alt" id="pskip">I don’t know</button><button class="btn" id="pchk">Check</button></div>';
+    $("pin").placeholder = "Type the word"; setTimeout(() => say(it.c.front, 0.8), 250);
+  } else if (it.t === "say") {
+    r.innerHTML = pzHead() + '<p class="sub" style="margin-bottom:0">Say this word</p><div class="pq big">' + esc(it.c.front) + '<button class="say2" id="pplay" aria-label="Listen">🔊</button></div><p class="hint">Meaning: <b>' + esc(it.c.back) + '</b></p>'
+      + '<button class="mic" id="pmic" aria-label="Record">🎤</button><p class="hint" id="pst" style="text-align:center">Tap the microphone, say the word, tap again.</p><div id="pfb"></div><p class="hint" id="ptp"></p><div class="row" id="prow"><button class="btn alt" id="pskip">Skip</button></div>';
+  } else {
+    const cs = it.cs, Lc = shuffle(cs), Rc = shuffle(cs); pz.m = { sel: null, left: cs.length, bad: {}, clean: 0 };
+    r.innerHTML = pzHead() + '<p class="sub" style="margin-bottom:0">Match the pairs</p><div class="mt" id="mt">' + Lc.map((c, k) => '<button data-s="e" data-id="' + c.id + '">' + esc(c.front) + '</button><button data-s="u" data-id="' + Rc[k].id + '">' + esc(Rc[k].back) + "</button>").join("") + '</div><div id="pfb"></div><div class="row" id="prow"></div>';
+  }
+  setTimeout(() => { const i = $("pin"); if (i && !pz.done) i.focus(); }, 60);
+}
+function pzResult(ok, html) { // show the answer and the Next button
+  if (!pz || pz.done) return;
+  pz.done = true; pz.tot++; if (ok) { pz.ok++; pz.pend++; }
+  const fb = $("pfb"); fb.className = "pf " + (ok ? "ok" : "no"); fb.innerHTML = html;
+  const last = pz.i + 1 >= pz.items.length, pin = $("pin"); if (pin) pin.readOnly = true;
+  $("prow").innerHTML = '<button class="btn" id="pnext">' + (last ? "Finish" : "Next") + "</button>";
+  const nx = $("pnext"); if (nx) nx.focus();
+}
+function pzCheck(skip) {
+  const it = pz && pz.cur, pin = $("pin"); if (!it || pz.done) return;
+  const v = n2(pin ? pin.value : "");
+  if (!skip && !v) return pin && pin.focus();
+  if (it.t === "fill") {
+    const ok = !skip && (v === n2(it.b.ans) || v === n2(it.c.front));
+    pzResult(ok, ok ? "✓ Correct!" + (n2(it.b.ans) !== n2(it.c.front) ? " (" + esc(it.b.ans) + ")" : "") : "✗ The answer is <b>" + esc(it.b.ans) + "</b>");
+  } else {
+    const ok = !skip && v === n2(it.c.front);
+    pzResult(ok, (ok ? "✓ Correct! " : "✗ It was <b>" + esc(it.c.front) + "</b>. ") + "— " + esc(it.c.back));
+  }
+}
+function pzNext() { if (!pz) return; pz.i++; pzDraw(); }
+async function pzSend() { // only this sends points to the server
+  if (!pz || !pz.pend) return 0;
+  const n = pz.pend; pz.pend = 0;
+  try { const j = await api("/api/practice", "POST", { correct: n }); setToday(j.today); return j.added; } catch (e) { return 0; }
+}
+async function pzFinish() {
+  const added = await pzSend(); if (!pz) return;
+  const t = tdy;
+  $("pr").innerHTML = PX + '<div class="fin"><div class="big">🎉</div><h2>Practice done</h2><p class="sub">' + pz.ok + " correct out of " + pz.tot
+    + (added ? "<br>+" + added + " point" + (added === 1 ? "" : "s") + " for today’s goal" : pz.ok ? "<br>You reached today’s practice limit (" + (t ? t.pracMax : 10) + " points). Keep practising for fun!" : "")
+    + '</p><div class="row"><button class="btn alt" id="pagain">Practice menu</button><button class="btn" id="pdone">Done</button></div></div>';
+}
+/* match pairs */
+function pzMatch(b) {
+  const m = pz.m, s = b.dataset.s, id = +b.dataset.id;
+  if (s === "e") { const c = cards.find((x) => x.id === id); if (c) say(c.front); }
+  if (!m.sel || m.sel.s === s) { if (m.sel) m.sel.b.classList.remove("sel"); b.classList.add("sel"); m.sel = { s, id, b }; return; }
+  const a = m.sel; m.sel = null; a.b.classList.remove("sel");
+  if (a.id === id) {
+    a.b.classList.add("ok"); b.classList.add("ok"); a.b.disabled = b.disabled = true; m.left--;
+    if (!m.bad[id]) m.clean++;
+    if (!m.left) {
+      const n = pz.items[pz.i].cs.length; pz.tot += n; pz.ok += m.clean; pz.pend += m.clean; pz.done = true;
+      const fb = $("pfb"); fb.className = "pf " + (m.clean === n ? "ok" : "no"); fb.innerHTML = m.clean === n ? "✓ All pairs without a mistake!" : m.clean + " of " + n + " pairs without a mistake";
+      $("prow").innerHTML = '<button class="btn" id="pnext">' + (pz.i + 1 >= pz.items.length ? "Finish" : "Next") + "</button>";
+    }
+  } else {
+    m.bad[a.id] = m.bad[id] = true; a.b.classList.add("no"); b.classList.add("no");
+    setTimeout(() => { a.b.classList.remove("no"); b.classList.remove("no"); }, 380);
+  }
+}
+/* say it: record, send to the speech recognizer, compare with the word */
+const sayMatch = (target, heard) => {
+  const tw = n2(target), hw = n2(heard); if (!hw) return false;
+  if (hw === tw || (" " + hw + " ").includes(" " + tw + " ")) return true;
+  if (!tw.includes(" ")) return hw.split(" ").some((t) => t === tw || (tw.length >= 5 && lev(t, tw) <= 1));
+  return tw.length >= 6 && lev(hw, tw) <= 2;
+};
+async function to16k(blob) {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  let ab; try { ab = await ctx.decodeAudioData(await blob.arrayBuffer()); } finally { try { ctx.close(); } catch (e) {} }
+  const off = new OfflineAudioContext(1, Math.max(1, Math.ceil(ab.duration * 16000)), 16000), s = off.createBufferSource();
+  s.buffer = ab; s.connect(off.destination); s.start();
+  return (await off.startRendering()).getChannelData(0);
+}
+async function micToggle() {
+  if (rec) { try { rec.stop(); } catch (e) {} return; }
+  const st = (t) => { const el = $("pst"); if (el) el.textContent = t; };
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
+  catch (e) { return st("The microphone is blocked. Allow it in the browser settings, then try again."); }
+  const mr = new MediaRecorder(stream), parts = []; let tm = 0;
+  rec = mr; $("pmic").classList.add("rec"); st("Listening… tap again when you are done.");
+  mr.ondataavailable = (e) => { if (e.data && e.data.size) parts.push(e.data); };
+  mr.onstop = () => { clearTimeout(tm); stream.getTracks().forEach((t) => t.stop()); rec = null; const m = $("pmic"); if (m) m.classList.remove("rec"); pzHear(new Blob(parts, { type: mr.mimeType || "audio/webm" })); };
+  mr.start(); tm = setTimeout(() => { if (rec === mr) { try { mr.stop(); } catch (e) {} } }, 5000);
+}
+async function pzHear(blob) {
+  const it = pz && pz.cur; if (!it || it.t !== "say" || pz.done) return;
+  const st = (t) => { const el = $("pst"); if (el) el.textContent = t; }, mic = $("pmic");
+  st("Checking…"); if (mic) mic.disabled = true;
+  try {
+    const pcm = await to16k(blob); let peak = 0; for (let k = 0; k < pcm.length; k += 20) peak = Math.max(peak, Math.abs(pcm[k]));
+    if (peak < 0.01) { st("I could not hear you. Hold the phone closer and try again."); return; }
+    const r = await api("/api/transcribe", "POST", { audio: b64(wav(pcm)) });
+    if (!pz || pz.cur !== it || pz.done) return;
+    const heard = (r.segments || []).map((g) => g.text).join(" ").trim(); it.heard = heard;
+    if (sayMatch(it.c.front, heard)) { st(""); return pzResult(true, "✓ I understood “" + esc(heard) + "”. Well said!"); }
+    st("Tap the microphone to try again.");
+    const fb = $("pfb"); fb.className = "pf no"; fb.innerHTML = heard ? "✗ I heard “" + esc(heard) + "”" : "✗ I could not catch any word";
+    $("prow").innerHTML = '<button class="btn alt" id="pskip">Skip</button><button class="btn alt" id="ptip">Why? Get a tip</button>';
+  } catch (err) { st(err.message || "Something went wrong. Try again."); }
+  finally { const m = $("pmic"); if (m) m.disabled = false; }
+}
+async function pzTip() {
+  const it = pz && pz.cur, el = $("ptp"), b = $("ptip"); if (!it || !el) return;
+  if (b) b.disabled = true; el.textContent = "Thinking…";
+  try { const j = await api("/api/pronounce-tip", "POST", { word: it.c.front, heard: it.heard || "" }); el.textContent = "💡 " + j.tip; }
+  catch (err) { el.textContent = err.message; if (b) b.disabled = false; }
+}
+$("pr").addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.closest("#prx") || t.closest("#pdone")) return closePractice();
+  if (t.closest("#pagain")) { pzSend(); return pzMenu(); }
+  const m = t.closest("[data-m]"); if (m && !m.disabled) return pzStart(m.dataset.m);
+  if (!pz) return;
+  const cur = pz.cur;
+  if (t.closest("#pchk")) return pzCheck(false);
+  if (t.closest("#pskip")) { if (cur && cur.t === "say") return pzResult(false, "Skipped. It is <b>" + esc(cur.c.front) + "</b> — " + esc(cur.c.back)); return pzCheck(true); }
+  if (t.closest("#pnext")) return pzNext();
+  if (t.closest("#pplay")) return say(cur.c.front, cur.t === "dict" ? 0.8 : 0.9);
+  if (t.closest("#pslow")) return say(cur.c.front, 0.5);
+  if (t.closest("#pmic")) return micToggle();
+  if (t.closest("#ptip")) return pzTip();
+  const mb2 = t.closest("#mt button"); if (mb2 && !mb2.disabled) pzMatch(mb2);
+});
+$("pr").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || !pz) return;
+  e.preventDefault(); e.stopPropagation();
+  if (pz.done) pzNext(); else if (pz.cur && (pz.cur.t === "fill" || pz.cur.t === "dict")) pzCheck(false);
+});
+$("prm").addEventListener("mousedown", (e) => { if (e.target === $("prm")) closePractice(); });
+
+/* ================= install as an app (PWA) ================= */
+let instEv = null;
+const standalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instEv = e; paintInst(); });
+addEventListener("appinstalled", () => { instEv = null; paintInst(); toast("App installed ✓"); });
+function paintInst() {
+  const std = standalone(), can = !std && !!(instEv || isIOS), off = $("app").hidden;
+  $("instb").hidden = !can || off || ls.get("tbl_inst_x") === "1" || !$("stage").hidden;
+  $("instc").hidden = std || off;
+  $("instt").textContent = instEv ? "Add TheBestLearning to your home screen. It opens full screen, like a normal app." : isIOS ? "Tap the Share button in Safari, then “Add to Home Screen”." : "Open the browser menu (⋮) and choose “Install app” or “Add to Home screen”.";
+  $("instbtn").hidden = !instEv;
+}
+async function doInstall() {
+  if (instEv) { const ev = instEv; instEv = null; try { ev.prompt(); await ev.userChoice; } catch (e) {} paintInst(); }
+  else if (isIOS) toast("Tap Share, then “Add to Home Screen”");
+}
+$("instgo").onclick = doInstall; $("instbtn").onclick = doInstall;
+$("instx").onclick = () => { ls.set("tbl_inst_x", "1"); paintInst(); };
 
 /* ================= boot ================= */
 (async function boot() {
