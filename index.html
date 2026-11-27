@@ -95,7 +95,7 @@ input:focus,select:focus{outline:none;border-color:var(--a);box-shadow:0 0 0 3px
 .btn:disabled{opacity:.55;cursor:default;transform:none}
 .btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .btn.alt:hover{background:var(--bg-soft)}
-.btn.sm{min-height:40px;padding:8px 16px;width:auto;font-size:.92rem}
+.btn.sm{min-height:38px;padding:7px 14px;width:auto;font-size:.88rem}
 .btn.done{background:var(--ok);color:#fff}
 @media (prefers-color-scheme:dark){.btn.done{color:#071A0E}}
 
@@ -210,7 +210,7 @@ body.land #top{background:transparent;border-color:transparent}
   background:rgba(17,19,18,.58);backdrop-filter:blur(4px);
   display:grid;place-items:center;padding:16px;overflow:auto;
 }
-.modal>.card{width:100%;max-width:410px;position:relative;padding:24px}
+.modal>.card{width:100%;max-width:420px;position:relative;padding:24px}
 .cx{
   position:absolute;top:10px;right:10px;
   width:40px;height:40px;border-radius:10px;
@@ -231,7 +231,8 @@ body.land #top{background:transparent;border-color:transparent}
 /* ---------- app shell ---------- */
 #app main{padding:16px 16px calc(92px + env(safe-area-inset-bottom,0px))}
 .view{display:none}.view.cur{display:block}
-.in{max-width:720px;margin:0 auto}
+.in{max-width:740px;margin:0 auto}
+.wide{max-width:1120px;margin:0 auto}
 
 #nav{
   position:fixed;left:0;right:0;bottom:0;
@@ -241,7 +242,7 @@ body.land #top{background:transparent;border-color:transparent}
 }
 #nav button{
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  gap:3px;font-size:.76rem;color:var(--muted);position:relative;font-weight:500;
+  gap:3px;font-size:.74rem;color:var(--muted);position:relative;font-weight:500;
 }
 #nav button.on{color:var(--a);font-weight:700}
 #nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -273,9 +274,9 @@ body.land #top{background:transparent;border-color:transparent}
 
 #status{display:flex;align-items:center;gap:8px;font-size:.92rem;color:var(--muted);margin:0 0 8px;min-height:1.5em}
 #status.bad{color:var(--bad);font-weight:500}#status.good{color:var(--ok);font-weight:600}
-.tick{width:20px;height:20px;border-radius:50%;background:var(--ok);color:#fff;display:inline-grid;place-items:center;font-size:.75rem;flex:none}
+.tick{width:20px;height:20px;border-radius:50%;background:var(--ok);color:#fff;display:inline-grid;place-items:center;font-size:.75rem}
 #prog{height:6px;border-radius:99px;background:var(--line);margin-bottom:12px;overflow:hidden}
-#prog i{display:block;height:100%;width:0;background:var(--a);transition:width .25s}
+#prog i{display:block;height:100%;width:0;background:var(--a);transition:width .3s}
 
 #stage{margin-top:8px;display:grid;gap:14px}
 #vwrap{position:relative;background:#000;border-radius:16px;overflow:hidden;aspect-ratio:16/9;border:1px solid var(--line)}
@@ -300,11 +301,79 @@ body.land #top{background:transparent;border-color:transparent}
 .seg{
   margin:0 0 12px;padding:8px 10px;border-radius:12px;
   border-left:3px solid transparent;
-  opacity:.58;transition:opacity .2s,background .2s,border-color .2s;
+  opacity:.62;transition:opacity .2s,background .2s,border-color .2s;
 }
 .seg.act{opacity:1;background:var(--bg-soft);border-left-color:var(--a)}
+.seg-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:2px;font-size:.75rem;color:var(--muted);
+}
+.seg-seek{
+  font-variant-numeric:tabular-nums;padding:1px 6px;border-radius:6px;
+  color:var(--a);font-weight:600;
+}
+.seg-seek:hover{background:var(--a-soft)}
 #transcript .en{font-size:1.02rem}
 .hint{color:var(--muted);text-align:center;padding:24px 0;margin:0}
+
+/* ---------- dictionary & categories ---------- */
+.vhead{margin-bottom:16px}
+.vhead h2{margin:0 0 4px;font-size:1.4rem;letter-spacing:-.01em}
+.vhead p{margin:0;color:var(--muted);font-size:.94rem}
+.vsearch{display:flex;gap:8px;margin:14px 0 18px}
+.vsearch .btn{width:auto;padding:0 22px;flex:none}
+.cat-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));
+  gap:10px;margin-bottom:22px;
+}
+.cat-btn{
+  text-align:left;padding:13px 14px;border-radius:14px;
+  background:var(--card);border:1px solid var(--line);
+  transition:border-color .15s,background .15s,transform .12s;
+  box-shadow:var(--shadow);
+}
+.cat-btn:hover{border-color:var(--a);transform:translateY(-1px)}
+.cat-btn.on{border-color:var(--a);background:var(--a-soft)}
+.cat-btn b{display:block;font-size:.94rem;color:var(--ink)}
+.cat-btn span{display:block;font-size:.78rem;color:var(--muted);margin-top:2px}
+
+.vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.vcard{
+  background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:10px;
+}
+.vc-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.vc-word{font-size:1.3rem;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.vc-ipa{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.86rem;color:var(--muted);font-weight:500}
+.vc-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:3px}
+.vc-pos{font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:6px;background:var(--bg-soft);color:var(--muted)}
+.vc-lvl{font-size:.74rem;font-weight:800;padding:2px 8px;border-radius:6px;background:var(--a-soft);color:var(--a)}
+.vc-uz{
+  font-size:1.06rem;font-weight:700;color:var(--a);
+  padding:8px 12px;border-radius:10px;background:var(--bg-soft);
+}
+.vc-def{font-size:.92rem;color:var(--ink);margin:0}
+.vc-ex{
+  font-size:.88rem;padding:10px 12px;border-radius:10px;
+  border-left:3px solid var(--a);background:var(--bg);
+}
+.vc-ex p{margin:0}
+.vc-ex .ex-en{font-weight:500;color:var(--ink)}
+.vc-ex .ex-uz{color:var(--muted);margin-top:3px}
+.vc-syns{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.8rem;color:var(--muted)}
+.syn-chip{
+  padding:3px 9px;border-radius:99px;border:1px solid var(--line);
+  background:var(--bg);color:var(--ink);font-weight:500;font-size:.8rem;
+}
+.syn-chip:hover{border-color:var(--a);color:var(--a)}
+.vc-foot{margin-top:auto;padding-top:6px;display:flex;gap:8px}
+
+.skel{
+  height:190px;border-radius:18px;border:1px solid var(--line);
+  background:linear-gradient(90deg,var(--card) 25%,var(--bg-soft) 50%,var(--card) 75%);
+  background-size:200% 100%;animation:pulse 1.3s infinite linear;
+}
+@keyframes pulse{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
 /* ---------- tooltip (Desktop popover / Mobile bottom sheet) ---------- */
 #tip{
@@ -337,21 +406,21 @@ body.land #top{background:transparent;border-color:transparent}
   #tip .arrow{display:none}
 }
 @media (min-width:900px){
-  #tip{width:300px;border-radius:16px;padding:14px;transform:translateY(6px) scale(.97)}
+  #tip{width:310px;border-radius:16px;padding:14px;transform:translateY(6px) scale(.97)}
   #tip.open{opacity:1;transform:none;pointer-events:auto}
   #tip .arrow{position:absolute;left:var(--ax,50%);bottom:-7px;width:12px;height:12px;background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:translateX(-50%) rotate(45deg)}
   #tip.below .arrow{bottom:auto;top:-7px;transform:translateX(-50%) rotate(225deg)}
 }
 
 /* ---------- my words & anki decks ---------- */
-.wide{max-width:1120px;margin:0 auto}
 .empty{text-align:center;padding:52px 16px;background:var(--card);border:1px solid var(--line);border-radius:20px}
 .empty .big{font-size:3.6rem;font-weight:800;color:var(--a);line-height:1}
 .empty h2{margin:8px 0 8px}.empty p{color:var(--muted);margin:0 auto 20px;max-width:36ch}
 .empty .btn{width:auto;padding:0 22px}
 
-.whead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.whead{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 .whead h2{margin:0;font-size:1.35rem;letter-spacing:-.01em}
+.whead-act{display:flex;gap:8px;flex-wrap:wrap}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{
@@ -369,12 +438,19 @@ body.land #top{background:transparent;border-color:transparent}
 }
 .anki-deck-title{
   font-size:1.1rem;font-weight:700;margin:0 0 14px;
-  display:flex;align-items:center;justify-content:space-between;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
   border-bottom:1px solid var(--line);padding-bottom:10px;
 }
 .anki-deck-title .dk-name{display:flex;align-items:center;gap:8px}
 .anki-deck-title svg{width:19px;height:19px;stroke:var(--a);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.anki-deck-title span{font-size:.86rem;color:var(--muted);font-weight:500}
+.anki-deck-right{display:flex;align-items:center;gap:10px}
+.anki-deck-right span{font-size:.86rem;color:var(--muted);font-weight:500}
+.dk-del{
+  width:30px;height:30px;border-radius:8px;color:var(--muted);
+  display:grid;place-items:center;
+}
+.dk-del:hover{background:var(--bad);color:#fff}
+.dk-del svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
 .fc-card{
@@ -390,12 +466,13 @@ body.land #top{background:transparent;border-color:transparent}
 }
 .say2{
   width:34px;height:34px;border-radius:10px;
-  display:inline-grid;place-items:center;color:var(--a);
+  display:inline-grid;place-items:center;color:var(--a);flex:none;
 }
 .say2:hover{background:var(--a-soft)}
 .say2 svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fc-divider{height:1px;background:var(--line);margin:10px 0}
 .fc-back{font-size:1rem;color:var(--muted);font-weight:500}
+.fc-sent{font-size:.8rem;color:var(--muted);font-style:italic;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fc-type{
   font-size:.72rem;padding:3px 9px;border-radius:99px;
   background:var(--a-soft);color:var(--a);
@@ -416,7 +493,7 @@ body.land #top{background:transparent;border-color:transparent}
 
 /* ---------- SRS review modal ---------- */
 .rv .top{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:10px;padding-right:34px;font-weight:600}
-.rv .rw{font-size:1.75rem;font-weight:800;margin:14px 0 6px;display:flex;align-items:center;gap:8px;text-align:center}
+.rv .rw{font-size:1.75rem;font-weight:800;margin:14px 0 6px;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center}
 .rv .rs{color:var(--muted);font-style:italic;margin:0 0 16px;text-align:center;font-size:.96rem}
 .rv .rm{font-size:1.25rem;font-weight:700;margin:0 0 16px;color:var(--a);text-align:center;padding:12px;background:var(--bg);border-radius:12px;border:1px solid var(--line)}
 .rv .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -485,6 +562,7 @@ body.land #top{background:transparent;border-color:transparent}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="ic-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
   <symbol id="ic-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
   <symbol id="ic-cards" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2z"/></symbol>
   <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></symbol>
   <symbol id="ic-up" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></symbol>
@@ -492,6 +570,7 @@ body.land #top{background:transparent;border-color:transparent}
   <symbol id="ic-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="ic-folder" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></symbol>
   <symbol id="ic-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="ic-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
 </svg>
 
 <header id="top">
@@ -507,9 +586,9 @@ body.land #top{background:transparent;border-color:transparent}
   <video id="bgv" autoplay muted loop playsinline preload="auto" hidden></video>
   <div class="land-wrap">
     <div class="hero">
-      <div class="badge-top">YouTube · Video · Anki SRS</div>
+      <div class="badge-top">YouTube · AI Dictionary · Anki SRS</div>
       <h1>Learn English from real videos, <em>word by word.</em></h1>
-      <p class="hero-sub">Watch any YouTube video or local file (MP4, MKV, AVI, MOV) with dual-language captions, tap words for instant Uzbek meaning, and master them with Anki decks.</p>
+      <p class="hero-sub">Watch any YouTube video or local file with dual-language captions, tap words for instant Uzbek meaning, explore smart dictionaries, and master them with Anki decks.</p>
       <div class="cta">
         <button class="btn" id="cs">Get started free</button>
         <div class="orl">or</div>
@@ -549,11 +628,12 @@ body.land #top{background:transparent;border-color:transparent}
 <!-- ============ APP ============ -->
 <div id="app" hidden>
   <main>
+    <!-- VIDEOS -->
     <section class="view cur" id="v-videos"><div class="in">
       <div class="top2">
         <div class="source-grid">
           <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
-          <label class="up"><div class="ic"><svg><use href="#ic-up"/></svg></div><div><b>Upload a video or audio</b><span>MP4, MKV, AVI, MOV, WebM, MP3…</span></div><input id="file" type="file" accept="video/*,audio/*,.mkv,.avi,.mov,.wmv,.flv,.webm,.m4v,.ts,.mts,.3gp,.ogg,.opus,.flac,.m4a" hidden></label>
+          <label class="up"><div class="ic"><svg><use href="#ic-up"/></svg></div><div><b>Upload a video or audio</b><span>Pick an English file from your device</span></div><input id="file" type="file" accept="video/*,audio/*" hidden></label>
         </div>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
@@ -569,8 +649,25 @@ body.land #top{background:transparent;border-color:transparent}
       </div>
     </div></section>
 
+    <!-- DICTIONARY & VOCABULARY -->
+    <section class="view" id="v-vocab"><div class="wide">
+      <div class="vhead">
+        <h2>English–Uzbek Smart Dictionary</h2>
+        <p>Search any English word for IPA pronunciation, CEFR level, Uzbek translation, examples &amp; synonyms — or explore essential topic lists.</p>
+      </div>
+      <form class="vsearch" id="vsf">
+        <input id="vq" type="search" placeholder="Search a word (e.g. resilient, endeavor, figure out)…" autocomplete="off">
+        <button class="btn" id="vsgo" type="submit">Search</button>
+      </form>
+      <div class="cat-grid" id="vcats"></div>
+      <div id="vstatus" class="sub" style="margin-bottom:12px;"></div>
+      <div id="vresults" class="vlist"></div>
+    </div></section>
+
+    <!-- MY WORDS (ANKI DECKS) -->
     <section class="view" id="v-words"><div class="wide" id="wbody"></div></section>
 
+    <!-- PROFILE -->
     <section class="view" id="v-profile"><div class="in">
       <div class="ban"></div>
       <div class="me"><div class="av" id="av"></div><h2 id="pn"></h2><p id="pe"></p></div>
@@ -581,14 +678,40 @@ body.land #top{background:transparent;border-color:transparent}
       <button class="btn alt" id="out">Sign out</button>
     </div></section>
   </main>
+
   <nav id="nav">
     <button class="on" data-v="videos"><svg><use href="#ic-video"/></svg><span>Videos</span></button>
+    <button data-v="vocab"><svg><use href="#ic-search"/></svg><span>Dictionary</span></button>
     <button data-v="words"><svg><use href="#ic-cards"/></svg><span>My words</span><span class="nb" id="nb" hidden>0</span></button>
     <button data-v="profile"><svg><use href="#ic-user"/></svg><span>Profile</span></button>
   </nav>
 </div>
 
+<!-- WORD POPOVER / BOTTOM SHEET -->
 <div id="tip" role="dialog" aria-label="Word meaning"></div>
+
+<!-- SAVE FROM DICTIONARY MODAL -->
+<div class="modal" id="savem" hidden>
+  <form class="card" id="savef">
+    <button type="button" class="cx" id="savex" aria-label="Close">×</button>
+    <h2 id="sm-word">Save to Deck</h2>
+    <p class="sub" id="sm-sub">Add this word to your Anki flashcards.</p>
+    <div class="f">
+      <input id="sm-front" type="text" placeholder="English word">
+      <input id="sm-back" type="text" placeholder="O'zbekcha ma'nosi">
+      <input id="sm-sent" type="text" placeholder="Example sentence (optional)">
+      <select id="sm-deck"></select>
+      <input id="sm-deck-new" type="text" placeholder="Yangi bo'lim nomi..." hidden>
+      <select id="sm-type">
+        <option value="std">1-tur: Oldi Inglizcha → Orqasi O'zbekcha</option>
+        <option value="rev">2-tur: Ikki tomonlama (EN → UZ va UZ → EN)</option>
+      </select>
+    </div>
+    <button class="btn" id="sm-go" type="submit">+ Save Card</button>
+  </form>
+</div>
+
+<!-- SRS REVIEW MODAL -->
 <div class="modal" id="rvm" hidden><div class="card rv" id="rv"></div></div>
 <div id="toast"></div>
 
@@ -601,23 +724,22 @@ const LANDING_VIDEO = "";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
+const fmtTime = (sec) => {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m + ":" + String(r).padStart(2, "0");
+};
 const ls = {
   get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
   del: (k) => { try { localStorage.removeItem(k); } catch (e) {} },
 };
 
-let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, words = [];
+let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 };
+let decks = [], cards = [];
 let segs = [], ai = -1, aj = -1, kind = "file", yt = null, cur = null, tipS = null;
-let activeBlobUrls = [], activeJobId = 0;
 const player = $("player"), trc = {};
-
-function trackBlob(url) { if (url && url.startsWith("blob:")) activeBlobUrls.push(url); return url; }
-function freeBlobs() {
-  while (activeBlobUrls.length) {
-    try { URL.revokeObjectURL(activeBlobUrls.pop()); } catch (e) {}
-  }
-}
 
 /* ================= API ================= */
 async function api(path, method, body) {
@@ -625,23 +747,48 @@ async function api(path, method, body) {
   if (body) h["Content-Type"] = "application/json";
   if (token) h.Authorization = "Bearer " + token;
   let r;
-  try { r = await fetch(path, { method: method || "GET", headers: h, body: body ? JSON.stringify(body) : undefined }); }
-  catch (e) { throw new Error("No internet connection."); }
+  try {
+    r = await fetch(path, {
+      method: method || "GET",
+      headers: h,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    throw new Error("No internet connection.");
+  }
   let j = null;
   try { j = await r.json(); } catch (e) {}
   if (!r.ok) {
     const auth = path === "/api/login" || path === "/api/register";
     if (r.status === 401 && token && !auth) signedOut();
     const err = new Error((j && j.error) || "Server error " + r.status);
-    err.status = r.status; throw err;
+    err.status = r.status;
+    throw err;
   }
   return j;
 }
-function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2400); }
+
+function toast(t) {
+  const el = $("toast");
+  el.textContent = t;
+  el.classList.add("on");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("on"), 2500);
+}
 
 /* ================= landing ================= */
-if (LANDING_VIDEO) { const v = $("bgv"); v.src = LANDING_VIDEO; v.hidden = false; v.play().catch(() => {}); v.onerror = () => { v.hidden = true; }; }
-const DEMO = [["She", "looked", "really", "exhausted", "today."], ["Could", "you", "give", "me", "a", "hand?"], ["It's", "a", "piece", "of", "cake!"]];
+if (LANDING_VIDEO) {
+  const v = $("bgv");
+  v.src = LANDING_VIDEO;
+  v.hidden = false;
+  v.play().catch(() => {});
+  v.onerror = () => { v.hidden = true; };
+}
+const DEMO = [
+  ["She", "looked", "really", "exhausted", "today."],
+  ["Could", "you", "give", "me", "a", "hand?"],
+  ["It's", "a", "piece", "of", "cake!"]
+];
 let dn = 0;
 setInterval(() => {
   if ($("landing").hidden || $("demo").hidden) return;
@@ -654,7 +801,8 @@ setInterval(() => {
 let mode = "login";
 function setMode(m) {
   mode = m;
-  $("tl").classList.toggle("on", m === "login"); $("ts").classList.toggle("on", m === "signup");
+  $("tl").classList.toggle("on", m === "login");
+  $("ts").classList.toggle("on", m === "signup");
   $("nm").hidden = m === "login";
   $("pw").autocomplete = m === "login" ? "current-password" : "new-password";
   $("go").textContent = m === "login" ? "Log in" : "Create account";
@@ -662,7 +810,11 @@ function setMode(m) {
   $("asub").textContent = m === "login" ? "Log in to continue learning." : "It takes 10 seconds. No card needed.";
   $("err").textContent = "";
 }
-function openAuth(m) { setMode(m); $("authm").hidden = false; setTimeout(() => (m === "signup" ? $("nm") : $("em")).focus(), 50); }
+function openAuth(m) {
+  setMode(m);
+  $("authm").hidden = false;
+  setTimeout(() => (m === "signup" ? $("nm") : $("em")).focus(), 50);
+}
 function closeAuth() { $("authm").hidden = true; }
 $("tl").onclick = () => setMode("login");
 $("ts").onclick = () => setMode("signup");
@@ -671,7 +823,11 @@ $("cl").onclick = () => openAuth("login");
 $("tlog").onclick = () => openAuth("login");
 $("ac").onclick = closeAuth;
 $("authm").addEventListener("mousedown", (e) => { if (e.target === $("authm")) closeAuth(); });
-$("eye").onclick = () => { const p = $("pw"), s = p.type === "password"; p.type = s ? "text" : "password"; $("eye").textContent = s ? "Hide" : "Show"; };
+$("eye").onclick = () => {
+  const p = $("pw"), s = p.type === "password";
+  p.type = s ? "text" : "password";
+  $("eye").textContent = s ? "Hide" : "Show";
+};
 $("af").onsubmit = async (e) => {
   e.preventDefault();
   const name = $("nm").value.trim(), email = $("em").value.trim(), pw = $("pw").value, er = $("err");
@@ -679,38 +835,84 @@ $("af").onsubmit = async (e) => {
   if (mode === "signup" && !name) return (er.textContent = "Please enter your name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return (er.textContent = "That email does not look right.");
   if (pw.length < 6) return (er.textContent = "Password must be at least 6 characters.");
-  const b = $("go"), label = b.textContent; b.disabled = true; b.textContent = "Please wait…";
+  const b = $("go"), label = b.textContent;
+  b.disabled = true;
+  b.textContent = "Please wait…";
   try {
     const j = await api(mode === "login" ? "/api/login" : "/api/register", "POST", { name, email, password: pw });
-    token = j.token; ls.set("tbl_token", token);
+    token = j.token;
+    ls.set("tbl_token", token);
     await enter(j.user);
-    closeAuth(); $("pw").value = "";
-  } catch (err) { er.textContent = err.message; }
-  finally { b.disabled = false; b.textContent = label; }
+    closeAuth();
+    $("pw").value = "";
+  } catch (err) {
+    er.textContent = err.message;
+  } finally {
+    b.disabled = false;
+    b.textContent = label;
+  }
 };
+
+async function refreshLibrary() {
+  const [dRes, cRes] = await Promise.all([api("/api/decks"), api("/api/cards")]);
+  decks = dRes.decks || [];
+  cards = cRes.cards || [];
+  if (!decks.length) {
+    try {
+      const created = await api("/api/decks", "POST", { name: "Asosiy" });
+      if (created && created.deck) decks = [created.deck];
+    } catch (e) {}
+  }
+}
 
 async function enter(user) {
   me = user;
-  const [m, w] = await Promise.all([api("/api/me"), api("/api/words")]);
-  stats = m.stats; words = w.words;
+  const [m] = await Promise.all([api("/api/me"), refreshLibrary()]);
+  stats = m.stats || { words: 0, videos: 0 };
   document.body.classList.remove("land");
-  $("landing").hidden = true; $("tlog").hidden = true; $("pill").hidden = false; $("app").hidden = false;
-  paintProfile(); paintStats(); go("videos");
+  $("landing").hidden = true;
+  $("tlog").hidden = true;
+  $("pill").hidden = false;
+  $("app").hidden = false;
+  paintProfile();
+  paintStats();
+  renderCategories();
+  go("videos");
 }
+
 function signedOut() {
-  token = null; ls.del("tbl_token"); me = null; words = []; stats = { words: 0, videos: 0 };
-  resetStage(); closeTip(); $("rvm").hidden = true;
-  $("app").hidden = true; $("pill").hidden = true; $("tlog").hidden = false; $("landing").hidden = false;
+  token = null;
+  ls.del("tbl_token");
+  me = null;
+  decks = [];
+  cards = [];
+  stats = { words: 0, videos: 0 };
+  resetStage();
+  closeTip();
+  $("rvm").hidden = true;
+  $("savem").hidden = true;
+  $("app").hidden = true;
+  $("pill").hidden = true;
+  $("tlog").hidden = false;
+  $("landing").hidden = false;
   document.body.classList.add("land");
 }
-$("out").onclick = async () => { try { await api("/api/logout", "POST", {}); } catch (e) {} signedOut(); };
-$("logo").onclick = () => { if (me) go("videos"); else closeAuth(); window.scrollTo(0, 0); };
+$("out").onclick = async () => {
+  try { await api("/api/logout", "POST", {}); } catch (e) {}
+  signedOut();
+};
+$("logo").onclick = () => {
+  if (me) go("videos");
+  else closeAuth();
+  window.scrollTo(0, 0);
+};
 
 /* ================= navigation ================= */
 function go(v) {
   document.querySelectorAll(".view").forEach((s) => s.classList.toggle("cur", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
-  closeTip(); window.scrollTo(0, 0);
+  closeTip();
+  window.scrollTo(0, 0);
   if (v === "words") renderWords();
   if (v === "profile") paintProfile();
 }
@@ -720,418 +922,240 @@ $("pill").onclick = () => go("words");
 function paintProfile() {
   if (!me) return;
   const n = me.name || me.email.split("@")[0];
-  $("pn").textContent = n; $("pe").textContent = me.email; $("av").textContent = n[0].toUpperCase();
+  $("pn").textContent = n;
+  $("pe").textContent = me.email;
+  $("av").textContent = n[0].toUpperCase();
 }
 function paintStats() {
-  $("s1").textContent = stats.words; $("s2").textContent = stats.videos; $("pc").textContent = stats.words;
-  $("nb").hidden = !stats.words; $("nb").textContent = stats.words;
+  $("s1").textContent = stats.words;
+  $("s2").textContent = stats.videos;
+  $("pc").textContent = stats.words;
+  $("nb").hidden = !stats.words;
+  $("nb").textContent = stats.words;
 }
-function bump() { const p = $("pill"); p.classList.remove("bump"); void p.offsetWidth; p.classList.add("bump"); }
+function bump() {
+  const p = $("pill");
+  p.classList.remove("bump");
+  void p.offsetWidth;
+  p.classList.add("bump");
+}
 
-/* ================= player ================= */
+/* ================= player & captions persistence ================= */
 const time = () => (kind === "yt" ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : player.currentTime);
-const pauseP = () => { if (kind === "yt") { if (yt && yt.pauseVideo) yt.pauseVideo(); } else player.pause(); };
+const seekTo = (sec) => {
+  const t = Math.max(0, Number(sec) || 0);
+  if (kind === "yt") {
+    if (yt && yt.seekTo) { yt.seekTo(t, true); if (yt.playVideo) yt.playVideo(); }
+  } else if (player.src) {
+    player.currentTime = t;
+    player.play().catch(() => {});
+  }
+};
+const pauseP = () => {
+  if (kind === "yt") { if (yt && yt.pauseVideo) yt.pauseVideo(); }
+  else player.pause();
+};
 const playing = () => (kind === "yt" ? !!(yt && yt.getPlayerState && yt.getPlayerState() === 1) : !player.paused && !player.ended);
-const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null; };
-const ytApi = () => new Promise((ok) => { if (window.YT && YT.Player) return ok(); const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s); window.onYouTubeIframeAPIReady = ok; });
+const ytId = (u) => {
+  const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null;
+};
+const ytApi = () => new Promise((ok) => {
+  if (window.YT && YT.Player) return ok();
+  const s = document.createElement("script");
+  s.src = "https://www.youtube.com/iframe_api";
+  document.head.appendChild(s);
+  window.onYouTubeIframeAPIReady = ok;
+});
+
 function resetStage() {
-  activeJobId++;
-  segs = []; ai = aj = -1; cur = null;
+  segs = [];
+  ai = aj = -1;
+  cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src");
-  try { player.load(); } catch (e) {}
-  freeBlobs();
-  if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
-  $("stage").hidden = true; prog(null); status("");
+  if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} }
+  yt = null;
+  $("ytbox").innerHTML = "";
+  $("stage").hidden = true;
+  status("");
 }
 function showStage() { $("stage").hidden = false; segs = []; drawT(); }
 async function loadYT(id) {
-  await ytApi(); kind = "yt"; player.pause(); player.hidden = true; $("ytbox").hidden = false;
+  await ytApi();
+  kind = "yt";
+  player.pause();
+  player.hidden = true;
+  $("ytbox").hidden = false;
   if (yt && yt.destroy) yt.destroy();
   $("ytbox").innerHTML = '<div id="ytp"></div>';
   yt = new YT.Player("ytp", { videoId: id, playerVars: { playsinline: 1, fs: 0, rel: 0 } });
 }
 function status(t, cls) {
-  const el = $("status"); el.className = cls || "";
+  const el = $("status");
+  el.className = cls || "";
   el.innerHTML = cls === "good" ? '<span class="tick">✓</span><span>' + esc(t) + "</span>" : esc(t);
 }
-function prog(p) { const b = $("prog"); b.hidden = p == null; if (p != null) b.firstElementChild.style.width = Math.max(0, Math.min(100, Math.round(p * 100))) + "%"; }
+function prog(p) {
+  const b = $("prog");
+  b.hidden = p == null;
+  if (p != null) b.firstElementChild.style.width = Math.round(p * 100) + "%";
+}
 
-async function finishVideo(title) {
-  prog(null); status("Captions ready", "good");
-  try { const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title }); stats = j.stats; paintStats(); } catch (e) {}
+async function saveCaptionsCache(vkey, done = true) {
+  if (!vkey || !segs.length) return;
+  try {
+    const compact = segs.map((g) => ({ s: g.s, e: g.e, text: g.text, w: g.w, uz: g.uz || "" }));
+    const data = JSON.stringify(compact);
+    if (data.length < 1.7e6) {
+      await api("/api/captions", "PUT", {
+        key: vkey,
+        data,
+        upto: segs[segs.length - 1].e || 0,
+        total: segs[segs.length - 1].e || 0,
+        done,
+      });
+    }
+  } catch (e) {}
+}
+
+async function loadSavedCaptions(vkey) {
+  try {
+    const r = await api("/api/captions?key=" + encodeURIComponent(vkey));
+    if (r && r.data) {
+      const parsed = JSON.parse(r.data);
+      if (Array.isArray(parsed) && parsed.length) return parsed;
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function finishVideo(title, vkey) {
+  prog(null);
+  status("Captions ready", "good");
+  try {
+    const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title });
+    stats = j.stats;
+    paintStats();
+  } catch (e) {}
+  if (vkey) saveCaptionsCache(vkey, true);
 }
 
 $("goyt").onclick = async () => {
   const id = ytId($("url").value);
   if (!id) return status("That does not look like a YouTube link.", "bad");
-  resetStage(); const job = activeJobId;
-  cur = { kind: "yt", key: id, yt: id }; showStage(); await loadYT(id);
-  if (job !== activeJobId) return;
+  resetStage();
+  const vkey = "yt:" + id;
+  cur = { kind: "yt", key: id, vkey, yt: id };
+  showStage();
+  await loadYT(id);
   status("Getting captions…");
-  try { const j = await api("/api/yt", "POST", { id }); if (job !== activeJobId) return; add(j.segments, 0); await finishVideo("YouTube " + id); }
-  catch (e) { if (job === activeJobId) status("No readable captions for this video. Try another video, or upload a file.", "bad"); }
+  try {
+    const savedCaps = await loadSavedCaptions(vkey);
+    if (savedCaps) {
+      segs = savedCaps;
+      drawT();
+      const missingUz = segs.filter((g) => !g.uz);
+      if (missingUz.length) await trLines(missingUz, vkey);
+      await finishVideo("YouTube " + id, vkey);
+      return;
+    }
+    const j = await api("/api/yt", "POST", { id });
+    await add(j.segments, 0, vkey);
+    await finishVideo("YouTube " + id, vkey);
+  } catch (e) {
+    status(e.message || "No readable captions for this video. Try another video, or upload a file.", "bad");
+  }
 };
 
-/* ================= VLC-grade FFmpeg.wasm Engine + OPFS Cache ================= */
-let ffmpegInst = null, ffmpegLoading = null;
-const FFMPEG_VER = "0.12.10";
-const CORE_VER = "0.12.6";
-const FORCE_FFMPEG_EXT = /\.(mkv|avi|wmv|flv|ts|mts|m2ts|vob|3gp|divx|asf|rmvb)$/i;
-const AUDIO_ONLY_EXT = /\.(mp3|wav|m4a|ogg|opus|flac|aac|wma)$/i;
-const MAX_FFMPEG_BYTES = 460 * 1024 * 1024; // ~460 MB mobile/browser WASM safety limit
-
-function loadScript(src) {
-  return new Promise((resolve, reject) => {
-    if (document.querySelector('script[src="' + src + '"]')) return resolve();
-    const s = document.createElement("script");
-    s.src = src;
-    s.onload = resolve;
-    s.onerror = () => reject(new Error("FFmpeg kutubxonasini yuklab bo‘lmadi."));
-    document.head.appendChild(s);
-  });
-}
-
-async function fetchAsBlobURL(url, mime, onProgress) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error("Dvijog yuklash xatosi: " + res.status);
-  const total = +(res.headers.get("content-length") || 0);
-  if (!res.body || !total || !onProgress) {
-    const buf = await res.arrayBuffer();
-    return URL.createObjectURL(new Blob([buf], { type: mime }));
-  }
-  const reader = res.body.getReader();
-  const chunks = [];
-  let loaded = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    loaded += value.byteLength;
-    onProgress(loaded / total);
-  }
-  return URL.createObjectURL(new Blob(chunks, { type: mime }));
-}
-
-async function getFFmpeg(onStage) {
-  if (ffmpegInst) return ffmpegInst;
-  if (ffmpegLoading) return ffmpegLoading;
-  ffmpegLoading = (async () => {
-    try {
-      if (onStage) onStage("VLC video dvijogi yuklanmoqda (1-marta)…", 0.04);
-      await loadScript("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@" + FFMPEG_VER + "/dist/umd/ffmpeg.min.js");
-      if (!window.FFmpegWASM || !window.FFmpegWASM.FFmpeg) {
-        throw new Error("FFmpeg dvijogi ishga tushmadi.");
-      }
-      const workerBlob = new Blob(
-        ['importScripts("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@' + FFMPEG_VER + '/dist/umd/814.ffmpeg.js");'],
-        { type: "text/javascript" }
-      );
-      const classWorkerURL = URL.createObjectURL(workerBlob);
-      const coreURL = await fetchAsBlobURL(
-        "https://cdn.jsdelivr.net/npm/@ffmpeg/core@" + CORE_VER + "/dist/umd/ffmpeg-core.js",
-        "text/javascript",
-        (p) => onStage && onStage("VLC video dvijogi yuklanmoqda…", 0.05 + p * 0.15)
-      );
-      const wasmURL = await fetchAsBlobURL(
-        "https://cdn.jsdelivr.net/npm/@ffmpeg/core@" + CORE_VER + "/dist/umd/ffmpeg-core.wasm",
-        "application/wasm",
-        (p) => onStage && onStage("VLC video dvijogi yuklanmoqda…", 0.20 + p * 0.75)
-      );
-      if (onStage) onStage("Video dvijogi ishga tushirilmoqda…", 0.98);
-      const ff = new window.FFmpegWASM.FFmpeg();
-      await ff.load({ coreURL, wasmURL, classWorkerURL });
-      ffmpegInst = ff;
-      return ff;
-    } catch (err) {
-      ffmpegLoading = null;
-      throw err;
-    }
-  })();
-  return ffmpegLoading;
-}
-
-async function opfsGet(key) {
-  try {
-    if (!navigator.storage || !navigator.storage.getDirectory) return null;
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("tbl_videos", { create: true });
-    const fh = await dir.getFileHandle(key);
-    return await fh.getFile();
-  } catch (e) { return null; }
-}
-
-async function opfsPut(key, uint8) {
-  try {
-    if (!navigator.storage || !navigator.storage.getDirectory) return;
-    const root = await navigator.storage.getDirectory();
-    const dir = await root.getDirectoryHandle("tbl_videos", { create: true });
-    const fh = await dir.getFileHandle(key, { create: true });
-    const wr = await fh.createWritable();
-    await wr.write(uint8);
-    await wr.close();
-  } catch (e) {}
-}
-
-function probeMedia(url, isAudio) {
-  return new Promise((resolve) => {
-    const v = document.createElement("video");
-    v.preload = "metadata";
-    v.muted = true;
-    let done = false;
-    const finish = (ok) => {
-      if (done) return;
-      done = true;
-      v.onloadedmetadata = v.onerror = null;
-      v.removeAttribute("src");
-      try { v.load(); } catch (e) {}
-      resolve(ok);
-    };
-    const timer = setTimeout(() => finish(false), 3500);
-    v.onloadedmetadata = () => {
-      clearTimeout(timer);
-      if (!isAudio && (!v.videoWidth || !v.videoHeight)) return finish(false);
-      finish(true);
-    };
-    v.onerror = () => {
-      clearTimeout(timer);
-      finish(false);
-    };
-    v.src = url;
-  });
-}
-
-function pcm16WavToFloat32(wavBytes) {
-  if (!wavBytes || wavBytes.byteLength <= 44) return new Float32Array(0);
-  const view = new DataView(wavBytes.buffer, wavBytes.byteOffset, wavBytes.byteLength);
-  let pos = 12, dataOffset = 44, dataSize = wavBytes.byteLength - 44;
-  while (pos + 8 <= wavBytes.byteLength) {
-    const id = String.fromCharCode(wavBytes[pos], wavBytes[pos + 1], wavBytes[pos + 2], wavBytes[pos + 3]);
-    const sz = view.getUint32(pos + 4, true);
-    if (id === "data") { dataOffset = pos + 8; dataSize = Math.min(sz, wavBytes.byteLength - dataOffset); break; }
-    pos += 8 + sz;
-  }
-  const samples = Math.floor(dataSize / 2);
-  const out = new Float32Array(samples);
-  for (let i = 0; i < samples; i++) {
-    out[i] = view.getInt16(dataOffset + i * 2, true) / 32768;
-  }
-  return out;
-}
-
-async function processWithFFmpeg(f, cacheKey, isAudio, job) {
-  if (f.size > MAX_FFMPEG_BYTES) {
-    throw new Error("Fayl hajmi juda katta (" + Math.round(f.size / 1048576) + " MB). Brauzer xotirasi uchun 450 MB dan kichik fayl yuklang.");
-  }
-  const ff = await getFFmpeg((msg, p) => {
-    if (job === activeJobId) { status(msg); prog(p); }
-  });
-  if (job !== activeJobId) return null;
-
-  const extMatch = f.name.match(/(\.[a-zA-Z0-9]{1,6})$/);
-  const inName = "in_" + Date.now() + (extMatch ? extMatch[1].toLowerCase() : ".bin");
-  const outVideo = "out_" + Date.now() + ".mp4";
-  const outAudio = "aud_" + Date.now() + ".wav";
-
-  let currentLabel = "Video formati moslashtirilmoqda…";
-  const onProg = ({ progress }) => {
-    if (job !== activeJobId) return;
-    const p = Math.max(0, Math.min(1, progress || 0));
-    status(currentLabel + " " + Math.round(p * 100) + "%");
-    prog(p);
-  };
-  ff.on("progress", onProg);
-
-  try {
-    status("Fayl xotiraga o‘qilmoqda…");
-    prog(0.05);
-    await ff.writeFile(inName, new Uint8Array(await f.arrayBuffer()));
-    if (job !== activeJobId) return null;
-
-    let playUrl = null;
-    let outBytes = null;
-
-    if (!isAudio) {
-      // 1-bosqich: Tezkor qayta o'rash (Remux: video nusxalanadi, ovoz AAC ga o'tadi)
-      currentLabel = "Video tezkor moslashtirilmoqda…";
-      prog(0.1);
-      const rcRemux = await ff.exec([
-        "-i", inName,
-        "-map", "0:v:0?", "-map", "0:a:0?",
-        "-c:v", "copy",
-        "-c:a", "aac", "-b:a", "128k",
-        "-movflags", "+faststart",
-        outVideo
-      ]);
-
-      let remuxWorks = false;
-      if (rcRemux === 0) {
-        try {
-          const testBytes = await ff.readFile(outVideo);
-          if (testBytes && testBytes.byteLength > 1024) {
-            const testUrl = trackBlob(URL.createObjectURL(new Blob([testBytes], { type: "video/mp4" })));
-            remuxWorks = await probeMedia(testUrl, false);
-            if (remuxWorks) {
-              outBytes = testBytes;
-              playUrl = testUrl;
-            }
-          }
-        } catch (e) {}
-      }
-
-      // 2-bosqich: Agar video kodeki eski/HEVC bo'lib brauzer ocholmasa, to'liq H.264 ga o'tkazish
-      if (!remuxWorks) {
-        try { await ff.deleteFile(outVideo); } catch (e) {}
-        currentLabel = "Video to‘liq MP4 ga o‘girilmoqda…";
-        prog(0.05);
-        const rcTrans = await ff.exec([
-          "-i", inName,
-          "-map", "0:v:0?", "-map", "0:a:0?",
-          "-c:v", "libx264", "-preset", "ultrafast", "-crf", "24", "-pix_fmt", "yuv420p",
-          "-c:a", "aac", "-b:a", "128k",
-          "-movflags", "+faststart",
-          outVideo
-        ]);
-        if (rcTrans !== 0) throw new Error("Video formatini o‘girib bo‘lmadi.");
-        outBytes = await ff.readFile(outVideo);
-        playUrl = trackBlob(URL.createObjectURL(new Blob([outBytes], { type: "video/mp4" })));
-      }
-
-      if (outBytes && outBytes.byteLength > 1024) {
-        opfsPut(cacheKey, outBytes);
-      }
-    }
-
-    // 3-bosqich: Whisper AI uchun toza 16kHz mono WAV ovoz ajratish
-    currentLabel = "Ovoz yo‘lagi ajratilmoqda…";
-    prog(0.1);
-    await ff.exec([
-      "-i", inName,
-      "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le",
-      outAudio
-    ]);
-    let wavBytes = null;
-    try { wavBytes = await ff.readFile(outAudio); } catch (e) {}
-    const pcm = pcm16WavToFloat32(wavBytes);
-    if (!pcm.length) throw new Error("Ushbu faylda ovoz yo‘lagi topilmadi.");
-
-    return { playUrl, pcm };
-  } finally {
-    ff.off("progress", onProg);
-    try { await ff.deleteFile(inName); } catch (e) {}
-    try { await ff.deleteFile(outVideo); } catch (e) {}
-    try { await ff.deleteFile(outAudio); } catch (e) {}
-  }
-}
-
 $("file").onchange = async (e) => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
   resetStage();
-  const job = activeJobId;
-  kind = "file"; player.hidden = false; $("ytbox").hidden = true;
-
-  const isAudio = AUDIO_ONLY_EXT.test(f.name) || (f.type && f.type.startsWith("audio/"));
-  const safeBase = f.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 80);
-  const cacheKey = "tbl_" + safeBase + "_" + f.size + "_" + (f.lastModified || 0) + ".mp4";
-
-  cur = { kind: "file", key: "file:" + f.name + ":" + f.size, yt: null, url: null };
+  kind = "file";
+  player.hidden = false;
+  $("ytbox").hidden = true;
+  const url = URL.createObjectURL(f);
+  const vkey = "file:" + f.name + ":" + f.size;
+  cur = { kind: "file", key: vkey, vkey, yt: null, url };
+  player.src = url;
   showStage();
-
   try {
-    let mediaFile = f;
-    let usedCache = false;
-
-    // 1. Avval OPFS keshdan tayyor MP4 bor-yo'qligini tekshiramiz
-    if (!isAudio) {
-      const cached = await opfsGet(cacheKey);
-      if (job !== activeJobId) return;
-      if (cached && cached.size > 1024) {
-        mediaFile = cached;
-        usedCache = true;
-      }
+    const savedCaps = await loadSavedCaptions(vkey);
+    if (savedCaps) {
+      segs = savedCaps;
+      drawT();
+      const missingUz = segs.filter((g) => !g.uz);
+      if (missingUz.length) await trLines(missingUz, vkey);
+      await finishVideo(f.name, vkey);
+      return;
     }
-
-    const rawUrl = trackBlob(URL.createObjectURL(mediaFile));
-    const forceFF = !usedCache && FORCE_FFMPEG_EXT.test(f.name);
-    const nativeOk = usedCache || (!forceFF && await probeMedia(rawUrl, isAudio));
-    if (job !== activeJobId) return;
-
-    let pcm = null;
-
-    if (nativeOk) {
-      cur.url = rawUrl;
-      player.src = rawUrl;
-      status("Preparing audio…");
-      try {
-        pcm = await toPCM(mediaFile);
-      } catch (decodeErr) {
-        // Masalan: MP4/MOV ichida AC3 yoki DTS ovoz bo'lsa, Web Audio ocholmaydi -> FFmpeg ishga tushadi
-        const res = await processWithFFmpeg(f, cacheKey, isAudio, job);
-        if (!res || job !== activeJobId) return;
-        if (res.playUrl) { cur.url = res.playUrl; player.src = res.playUrl; }
-        pcm = res.pcm;
-      }
-    } else {
-      // MKV, AVI, MOV (HEVC), WMV, FLV -> VLC rejimi (FFmpeg.wasm)
-      const res = await processWithFFmpeg(f, cacheKey, isAudio, job);
-      if (!res || job !== activeJobId) return;
-      if (res.playUrl) {
-        cur.url = res.playUrl;
-        player.src = res.playUrl;
-      } else {
-        cur.url = rawUrl;
-        player.src = rawUrl;
-      }
-      pcm = res.pcm;
-    }
-
-    if (job !== activeJobId) return;
-    if (!pcm || !pcm.length) throw new Error("No audio track found in this file.");
-
-    const CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
+    status("Preparing audio…");
+    const pcm = await toPCM(f), CH = 16000 * 30, total = Math.ceil(pcm.length / CH);
     for (let i = 0; i < total; i++) {
-      if (job !== activeJobId) return;
-      status("Creating captions… " + (i + 1) + " / " + total); prog(i / total);
+      status("Creating captions… " + (i + 1) + " / " + total);
+      prog(i / total);
       const part = pcm.subarray(i * CH, (i + 1) * CH);
-      let peak = 0; for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
+      let peak = 0;
+      for (let k = 0; k < part.length; k += 50) peak = Math.max(peak, Math.abs(part[k]));
       if (peak < 0.01) continue;
-      const a = b64(wav(part)); let r;
-      for (let t = 0; t < 2; t++) { try { r = await api("/api/transcribe", "POST", { audio: a }); break; } catch (er) { if (t || er.status === 401) throw er; } }
-      if (job !== activeJobId) return;
-      add(r.segments, i * 30);
+      const a = b64(wav(part));
+      let r;
+      for (let t = 0; t < 2; t++) {
+        try {
+          r = await api("/api/transcribe", "POST", { audio: a });
+          break;
+        } catch (er) {
+          if (t || er.status === 401) throw er;
+        }
+      }
+      add(r.segments, i * 30, vkey);
     }
     if (!segs.length) throw new Error("No speech found in this file.");
-    await finishVideo(f.name);
+    await finishVideo(f.name, vkey);
   } catch (err) {
-    if (job === activeJobId) {
-      prog(null);
-      status("Could not create captions: " + err.message, "bad");
-    }
+    prog(null);
+    status("Could not create captions: " + err.message, "bad");
   }
 };
 
 async function toPCM(f) {
   const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-  try {
-    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
-    const n = buf.length, ch = buf.numberOfChannels, out = new Float32Array(n);
-    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) out[i] += d[i] / ch; }
-    return out;
-  } finally {
-    try { await ctx.close(); } catch (e) {}
+  const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+  ctx.close();
+  const n = buf.length, ch = buf.numberOfChannels, out = new Float32Array(n);
+  for (let c = 0; c < ch; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < n; i++) out[i] += d[i] / ch;
   }
+  return out;
 }
 function wav(f) {
-  const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-  s(0, "RIFF"); v.setUint32(4, 36 + f.length * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, f.length * 2, true);
-  for (let i = 0; i < f.length; i++) { const x = Math.max(-1, Math.min(1, f[i])); v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true); }
+  const b = new ArrayBuffer(44 + f.length * 2), v = new DataView(b), s = (o, t) => {
+    for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i));
+  };
+  s(0, "RIFF"); v.setUint32(4, 36 + f.length * 2, true); s(8, "WAVEfmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, f.length * 2, true);
+  for (let i = 0; i < f.length; i++) {
+    const x = Math.max(-1, Math.min(1, f[i]));
+    v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true);
+  }
   return new Uint8Array(b);
 }
-function b64(u) { let s = ""; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }
+function b64(u) {
+  let s = "";
+  for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192));
+  return btoa(s);
+}
 
 addEventListener("keydown", (e) => {
-  if (e.key === "Escape") closeTip();
+  if (e.key === "Escape") {
+    closeTip();
+    $("savem").hidden = true;
+  }
   if (e.target.matches("input,textarea,select") || kind !== "file" || !player.src || $("app").hidden || !$("v-videos").classList.contains("cur")) return;
   if (e.code === "Space") { e.preventDefault(); player.paused ? player.play() : player.pause(); }
   if (e.code === "ArrowLeft") player.currentTime -= 5;
@@ -1139,224 +1163,575 @@ addEventListener("keydown", (e) => {
 });
 
 /* ================= captions ================= */
-function add(list, off) {
+async function add(list, off, vkey) {
   const fresh = [];
   for (const g of list || []) {
-    const text = (g.text || "").trim(); if (!text) continue;
+    const text = (g.text || "").trim();
+    if (!text) continue;
     const s = g.start + off, e = g.end + off;
     let w = (g.words || []).map((x) => ({ t: (x.word || "").trim(), s: x.start + off, e: x.end + off })).filter((x) => x.t);
     if (!w.length) {
-      const p = text.split(/\s+/), tot = p.join("").length || 1; let c = s;
-      w = p.map((t) => { const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d }; c += d; return o; });
+      const p = text.split(/\s+/), tot = p.join("").length || 1;
+      let c = s;
+      w = p.map((t) => {
+        const d = ((e - s) * t.length) / tot, o = { t, s: c, e: c + d };
+        c += d;
+        return o;
+      });
     }
-    const seg = { s, e, text, w, uz: "" }; segs.push(seg); fresh.push(seg);
+    const seg = { s, e, text, w, uz: "" };
+    segs.push(seg);
+    fresh.push(seg);
   }
-  drawT(); trLines(fresh);
+  drawT();
+  await trLines(fresh, vkey);
 }
-async function trLines(list) {
+
+async function trLines(list, vkey) {
   for (let i = 0; i < list.length; i += 25) {
     const part = list.slice(i, i + 25);
     try {
       const r = await api("/api/translate-lines", "POST", { lines: part.map((g) => g.text) });
-      part.forEach((g, k) => { g.uz = r.lines[k] || ""; setUz(g); });
+      part.forEach((g, k) => {
+        g.uz = r.lines[k] || "";
+        setUz(g);
+      });
     } catch (e) {}
   }
+  if (vkey) saveCaptionsCache(vkey, true);
 }
+
 function setUz(g) {
-  const i = segs.indexOf(g); if (i < 0) return;
-  const el = $("transcript").querySelector('.seg[data-i="' + i + '"] .uz'); if (el) el.textContent = g.uz;
+  const i = segs.indexOf(g);
+  if (i < 0) return;
+  const el = $("transcript").querySelector('.seg[data-i="' + i + '"] .uz');
+  if (el) el.textContent = g.uz;
 }
-const wordsHTML = (g, i) => '<span class="en">' + g.w.map((x, j) => '<span class="w" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>";
+
+const wordsHTML = (g, i) =>
+  '<span class="en">' + g.w.map((x, j) => '<span class="w" data-i="' + i + '" data-j="' + j + '">' + esc(x.t) + "</span>").join(" ") + "</span>";
+
 function drawT() {
-  $("transcript").innerHTML = segs.length ? segs.map((g, i) => '<p class="seg" data-i="' + i + '">' + wordsHTML(g, i) + '<span class="uz">' + esc(g.uz) + "</span></p>").join("") : '<p class="hint">Captions will appear here…</p>';
-  ai = -1; aj = -1; markSaved(); sync();
+  $("transcript").innerHTML = segs.length
+    ? segs.map((g, i) =>
+        '<div class="seg" data-i="' + i + '">'
+        + '<div class="seg-meta"><button type="button" class="seg-seek" data-s="' + g.s + '" title="Jump to ' + fmtTime(g.s) + '">▶ ' + fmtTime(g.s) + '</button></div>'
+        + wordsHTML(g, i)
+        + '<span class="uz">' + esc(g.uz) + "</span>"
+        + "</div>"
+      ).join("")
+    : '<p class="hint">Captions will appear here…</p>';
+  ai = -1;
+  aj = -1;
+  markSaved();
+  sync();
 }
+
 function markSaved() {
-  const set = new Set(words.map((x) => x.word));
+  const set = new Set(cards.filter((x) => x.dir === 0).map((x) => norm(x.front)));
   document.querySelectorAll("#stage .w").forEach((el) => el.classList.toggle("saved", set.has(norm(el.textContent))));
 }
+
 function sync() {
-  const t = time(); let i = -1, j = -1;
+  const t = time();
+  let i = -1, j = -1;
   for (let k = segs.length - 1; k >= 0; k--) if (segs[k].s <= t) { i = k; break; }
   if (i >= 0 && t > segs[i].e + 0.7) i = -1;
-  if (i >= 0) { const w = segs[i].w; for (let k = w.length - 1; k >= 0; k--) if (w[k].s <= t) { j = k; break; } }
+  if (i >= 0) {
+    const w = segs[i].w;
+    for (let k = w.length - 1; k >= 0; k--) if (w[k].s <= t) { j = k; break; }
+  }
   if (i !== ai) {
     const tr = $("transcript");
-    const old = tr.querySelector(".seg.act"); if (old) old.classList.remove("act");
+    const old = tr.querySelector(".seg.act");
+    if (old) old.classList.remove("act");
     const el = i >= 0 ? tr.querySelector('.seg[data-i="' + i + '"]') : null;
-    if (el) { el.classList.add("act"); tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 }); }
+    if (el) {
+      el.classList.add("act");
+      tr.scrollTo({ top: el.offsetTop - tr.clientHeight / 2 + el.clientHeight / 2 });
+    }
   }
   if (i !== ai || j !== aj) {
     document.querySelectorAll("#stage .w.now").forEach((x) => x.classList.remove("now"));
-    if (i >= 0 && j >= 0) document.querySelectorAll('#stage .w[data-i="' + i + '"][data-j="' + j + '"]').forEach((x) => x.classList.add("now"));
+    if (i >= 0 && j >= 0) {
+      document.querySelectorAll('#stage .w[data-i="' + i + '"][data-j="' + j + '"]').forEach((x) => x.classList.add("now"));
+    }
   }
-  ai = i; aj = j;
+  ai = i;
+  aj = j;
 }
+
 setInterval(() => {
   if ($("app").hidden || $("stage").hidden) return;
   if (segs.length) sync();
   if (tipS && Date.now() - tipS.t0 > 900 && playing()) closeTip();
 }, 90);
 
-/* ================= tooltip: translation & saving ================= */
-const say = (t) => { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); } catch (e) {} };
+/* ================= tooltip: translation & saving to /api/cards ================= */
+const say = (t) => {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = "en-US";
+    u.rate = 0.92;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+};
+
 $("stage").addEventListener("click", (e) => {
-  const el = e.target.closest(".w"); if (!el) return;
-  pauseP(); openTip(el);
+  const sk = e.target.closest(".seg-seek");
+  if (sk) {
+    closeTip();
+    seekTo(parseFloat(sk.dataset.s));
+    return;
+  }
+  const el = e.target.closest(".w");
+  if (!el) return;
+  pauseP();
+  openTip(el);
 });
-document.addEventListener("click", (e) => { if (tipS && !e.target.closest(".w,#tip")) closeTip(); });
+
+document.addEventListener("click", (e) => {
+  if (tipS && !e.target.closest(".w,#tip")) closeTip();
+});
 addEventListener("resize", () => placeTip());
 addEventListener("scroll", () => placeTip(), true);
 
+function buildDeckOptionsHTML(selectedDeckId) {
+  const list = decks.length ? decks : [{ id: 0, name: "Asosiy" }];
+  return list.map((d) =>
+    `<option value="${d.id}"${Number(selectedDeckId) === Number(d.id) ? " selected" : ""}>${esc(d.name)}</option>`
+  ).join("") + `<option value="__new__">+ Yangi bo'lim yaratish...</option>`;
+}
+
 function openTip(el) {
-  const i = +el.dataset.i, j = +el.dataset.j, g = segs[i]; if (!g) return;
-  const w = g.w[j], k = norm(w.t); if (!k) return;
-  const saved = words.find((x) => x.word === k && x.sentence === g.text) || null;
+  const i = +el.dataset.i, j = +el.dataset.j, g = segs[i];
+  if (!g) return;
+  const w = g.w[j], k = norm(w.t);
+  if (!k) return;
+  const saved = cards.find((x) => x.dir === 0 && norm(x.front) === k && x.sentence === g.text)
+    || cards.find((x) => x.dir === 0 && norm(x.front) === k)
+    || null;
+  const hasRev = saved ? cards.some((x) => x.dir === 1 && x.nid === saved.id) : false;
+
   tipS = { el, i, j, k, g, w, saved, t0: Date.now() };
   const t = $("tip");
   document.body.appendChild(t);
 
-  const decksList = Array.from(new Set(words.map((x) => x.deck || "Asosiy")));
-  if (!decksList.includes("Asosiy")) decksList.unshift("Asosiy");
-  const deckOptionsHTML = decksList.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join("") + `<option value="__new__">+ Yangi bo'lim yaratish...</option>`;
+  const deckOptionsHTML = buildDeckOptionsHTML(saved ? saved.deck : (decks[0] && decks[0].id));
 
   t.innerHTML = '<div class="tw">' + esc(k) + '</div>'
-    + '<input id="tm" type="text" autocomplete="off" placeholder="Tarjimasi..." value="' + esc(saved ? saved.meaning : "") + '" style="margin-bottom:8px;">'
+    + '<input id="tm" type="text" autocomplete="off" placeholder="Tarjimasi..." value="' + esc(saved ? saved.back : "") + '" style="margin-bottom:8px;">'
     + '<div style="margin-bottom:8px;"><select id="tdeck_select">' + deckOptionsHTML + '</select>'
     + '<input id="tdeck_new" type="text" placeholder="Yangi bo\'lim nomi..." style="display:none;margin-top:6px;"></div>'
     + '<select id="ttype" style="margin-bottom:4px;">'
-    + '<option value="1"' + (saved && saved.card_type === "1" ? " selected" : "") + '>1-tur: Oldi Inglizcha / Orqasi O\'zbekcha</option>'
-    + '<option value="2"' + (saved && saved.card_type === "2" ? " selected" : "") + '>2-tur: Oldi ham, orqasi ham O\'zbekcha</option>'
+    + '<option value="std"' + (!hasRev ? " selected" : "") + '>1-tur: Inglizcha → O\'zbekcha</option>'
+    + '<option value="rev"' + (hasRev ? " selected" : "") + '>2-tur: Ikki tomonlama (EN ↔ UZ)</option>'
     + '</select>'
-    + '<div class="ta"><button class="say" id="tsp" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button><button class="btn' + (saved ? " done" : "") + '" id="tsv">' + (saved ? "✓ Saved" : "+ Save") + "</button>" + (saved ? '<button class="rm" id="trm" aria-label="Remove"><svg><use href="#ic-trash"/></svg></button>' : "") + '</div><p class="te" id="te" hidden></p><i class="arrow"></i>';
+    + '<div class="ta">'
+    + '<button type="button" class="say" id="tsp" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button>'
+    + '<button type="button" class="btn' + (saved ? " done" : "") + '" id="tsv">' + (saved ? "✓ Update" : "+ Save") + "</button>"
+    + (saved ? '<button type="button" class="rm" id="trm" aria-label="Remove"><svg><use href="#ic-trash"/></svg></button>' : "")
+    + '</div><p class="te" id="te" hidden></p><i class="arrow"></i>';
 
-  t.classList.add("open"); placeTip();
+  t.classList.add("open");
+  placeTip();
 
   const sel = $("tdeck_select"), inpNew = $("tdeck_new");
   if (sel && inpNew) {
-    if (saved && saved.deck) sel.value = saved.deck;
-    sel.onchange = () => { inpNew.style.display = sel.value === "__new__" ? "block" : "none"; if (sel.value === "__new__") inpNew.focus(); };
+    sel.onchange = () => {
+      inpNew.style.display = sel.value === "__new__" ? "block" : "none";
+      if (sel.value === "__new__") inpNew.focus();
+    };
   }
 
   $("tsp").onclick = () => say(k);
   $("tsv").onclick = saveTip;
   if (saved) $("trm").onclick = removeTip;
   say(k);
-  if (saved) return;
-  const ck = k + "|" + g.text;
+
+  if (saved && saved.back) return;
+  const cacheKey = k + "|" + g.text;
   (async () => {
     try {
-      if (!trc[ck]) trc[ck] = (await api("/api/translate", "POST", { word: k, sentence: g.text })).meaning;
-      if (tipS && tipS.k === k && tipS.g === g && !$("tm").value) $("tm").value = trc[ck];
-    } catch (err) { if ($("tm")) $("tm").placeholder = "Type the meaning"; }
+      if (!trc[cacheKey]) {
+        trc[cacheKey] = (await api("/api/translate", "POST", { word: k, sentence: g.text })).meaning;
+      }
+      if (tipS && tipS.k === k && tipS.g === g && !$("tm").value) {
+        $("tm").value = trc[cacheKey];
+      }
+    } catch (err) {
+      if ($("tm")) $("tm").placeholder = "Type the meaning";
+    }
   })();
 }
+
 function placeTip() {
   if (!tipS || innerWidth < 900) return;
   let el = tipS.el;
   if (!el.isConnected) {
     el = document.querySelector('#stage .w[data-i="' + tipS.i + '"][data-j="' + tipS.j + '"]');
-    if (!el) return closeTip(); tipS.el = el;
+    if (!el) return closeTip();
+    tipS.el = el;
   }
   const r = el.getBoundingClientRect(), t = $("tip"), tw = t.offsetWidth, th = t.offsetHeight;
-  let left = r.left + r.width / 2 - tw / 2; left = Math.max(8, Math.min(left, innerWidth - tw - 8));
+  let left = r.left + r.width / 2 - tw / 2;
+  left = Math.max(8, Math.min(left, innerWidth - tw - 8));
   let top = r.top - th - 12, below = false;
   if (top < 8) { top = r.bottom + 12; below = true; }
-  t.style.left = left + "px"; t.style.top = top + "px";
+  t.style.left = left + "px";
+  t.style.top = top + "px";
   t.style.setProperty("--ax", Math.max(14, Math.min(tw - 14, r.left + r.width / 2 - left)) + "px");
   t.classList.toggle("below", below);
 }
-function closeTip() { tipS = null; const t = $("tip"); t.classList.remove("open"); try { speechSynthesis.cancel(); } catch (e) {} }
-function tipErr(m) { const e = $("te"); if (e) { e.textContent = m; e.hidden = false; } }
+
+function closeTip() {
+  tipS = null;
+  const t = $("tip");
+  t.classList.remove("open");
+  try { speechSynthesis.cancel(); } catch (e) {}
+}
+
+function tipErr(m) {
+  const e = $("te");
+  if (e) { e.textContent = m; e.hidden = false; }
+}
+
+async function resolveDeckId(selectEl, newInputEl) {
+  const val = selectEl ? selectEl.value : "";
+  if (val === "__new__") {
+    const newName = (newInputEl ? newInputEl.value.trim() : "") || "Asosiy";
+    const created = await api("/api/decks", "POST", { name: newName });
+    if (created && created.deck) {
+      if (!decks.some((d) => d.id === created.deck.id)) decks.push(created.deck);
+      return created.deck.id;
+    }
+  }
+  const numId = Number(val);
+  if (numId > 0) return numId;
+  if (decks.length && decks[0].id > 0) return decks[0].id;
+  const fallback = await api("/api/decks", "POST", { name: "Asosiy" });
+  if (fallback && fallback.deck) {
+    decks = [fallback.deck];
+    return fallback.deck.id;
+  }
+  throw new Error("Could not select deck.");
+}
 
 async function saveTip() {
-  const s = tipS; if (!s || s.saved) return;
+  const s = tipS;
+  if (!s) return;
   const m = $("tm").value.trim();
-  if (!m) { $("tm").focus(); return tipErr("Type or wait for the meaning first."); }
-  let selectedDeck = $("tdeck_select") ? $("tdeck_select").value : "Asosiy";
-  if (selectedDeck === "__new__") selectedDeck = ($("tdeck_new") ? $("tdeck_new").value.trim() : "") || "Asosiy";
-  const selectedType = $("ttype") ? $("ttype").value : "1";
+  if (!m) {
+    $("tm").focus();
+    return tipErr("Type or wait for the meaning first.");
+  }
+  const selectedType = $("ttype") ? $("ttype").value : "std";
+  const b = $("tsv");
+  b.disabled = true;
+  b.textContent = "Saving…";
+  try {
+    const deckId = await resolveDeckId($("tdeck_select"), $("tdeck_new"));
+    const j = await api("/api/cards", "POST", {
+      deck_id: deckId,
+      front: s.k,
+      back: m,
+      sentence: s.g.text,
+      type: selectedType,
+    });
+    await refreshLibrary();
+    stats = j.stats || stats;
+    paintStats();
+    bump();
+    markSaved();
+    s.saved = cards.find((x) => x.id === j.id) || null;
+    if (tipS === s) {
+      b.disabled = false;
+      b.classList.add("done");
+      b.textContent = "✓ Saved";
+    }
+  } catch (err) {
+    b.disabled = false;
+    b.textContent = s.saved ? "✓ Update" : "+ Save";
+    tipErr(err.message);
+  }
+}
 
-  const b = $("tsv"); b.disabled = true; b.textContent = "Saving…";
-  const cs = Math.max(0, s.w.s - 1.5), ce = cs + 4, c = cur || { kind: "file", key: "", yt: null };
-  try {
-    const j = await api("/api/words", "POST", { word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, vkey: c.key, yt_id: c.yt, cs: +cs.toFixed(2), ce: +ce.toFixed(2), deck: selectedDeck, card_type: selectedType });
-    const rec = { id: j.id, word: s.k, meaning: m, sentence: s.g.text, kind: c.kind, yt_id: c.yt, cs, ce, reps: 0, ease: 2.5, ivl: 0, reviewed: 0, due: Date.now(), created: Date.now(), state: "new", deck: selectedDeck, card_type: selectedType };
-    const old = words.findIndex((x) => x.id === rec.id);
-    if (old >= 0) words[old] = Object.assign(words[old], { meaning: m, deck: selectedDeck, card_type: selectedType }); else words.unshift(rec);
-    stats = j.stats; paintStats(); bump(); markSaved();
-    s.saved = words.find((x) => x.id === j.id);
-    if (tipS === s) { b.disabled = false; b.classList.add("done"); b.textContent = "✓ Saved"; }
-  } catch (err) { b.disabled = false; b.textContent = "+ Save"; tipErr(err.message); }
-}
 async function removeTip() {
-  const s = tipS; if (!s || !s.saved) return;
+  const s = tipS;
+  if (!s || !s.saved) return;
   try {
-    const j = await api("/api/words/" + s.saved.id, "DELETE");
-    words = words.filter((x) => x.id !== s.saved.id); stats = j.stats; paintStats(); markSaved(); closeTip();
-  } catch (err) { tipErr(err.message); }
+    const j = await api("/api/cards/" + s.saved.id, "DELETE");
+    await refreshLibrary();
+    stats = j.stats || stats;
+    paintStats();
+    markSaved();
+    closeTip();
+  } catch (err) {
+    tipErr(err.message);
+  }
 }
+
+/* ================= Dictionary & Categories (/api/vocab/*) ================= */
+const CATEGORIES = [
+  { id: "daily_life", name: "Daily Essentials", sub: "Everyday speaking" },
+  { id: "travel", name: "Travel & Airport", sub: "Flights, hotels & trips" },
+  { id: "business", name: "Work & Business", sub: "Office & meetings" },
+  { id: "tech", name: "Technology & IT", sub: "Software & digital" },
+  { id: "ielts", name: "Academic & IELTS", sub: "Band 7+ vocabulary" },
+  { id: "food", name: "Food & Dining", sub: "Cafes & cooking" },
+  { id: "health", name: "Health & Body", sub: "Medical & wellness" },
+  { id: "emotions", name: "Emotions & Character", sub: "Feelings & traits" },
+];
+
+let activeCat = null;
+let vocabItems = [];
+
+function renderCategories() {
+  const box = $("vcats");
+  if (!box) return;
+  box.innerHTML = CATEGORIES.map((c) =>
+    `<button type="button" class="cat-btn${activeCat === c.id ? " on" : ""}" data-id="${c.id}" data-name="${esc(c.name)}">`
+    + `<b>${esc(c.name)}</b><span>${esc(c.sub)}</span></button>`
+  ).join("");
+}
+
+function showVocabSkeleton(count = 6) {
+  $("vresults").innerHTML = Array.from({ length: count }).map(() => '<div class="skel"></div>').join("");
+}
+
+function renderVocabItems(list, label) {
+  vocabItems = list || [];
+  $("vstatus").textContent = label || "";
+  if (!vocabItems.length) {
+    $("vresults").innerHTML = '<p class="sub">No entries found. Try another word or category.</p>';
+    return;
+  }
+  const savedSet = new Set(cards.filter((c) => c.dir === 0).map((c) => norm(c.front)));
+  $("vresults").innerHTML = vocabItems.map((item, idx) => {
+    const isSaved = savedSet.has(norm(item.word));
+    const synsHTML = (item.syns || []).length
+      ? '<div class="vc-syns"><span>Synonyms:</span>'
+        + item.syns.map((s) => `<button type="button" class="syn-chip" data-syn="${esc(s)}">${esc(s)}</button>`).join("")
+        + '</div>'
+      : "";
+    return `<article class="vcard">`
+      + `<div class="vc-top"><div>`
+      + `<div class="vc-word">${esc(item.word)} ${item.ipa ? `<span class="vc-ipa">${esc(item.ipa)}</span>` : ""}</div>`
+      + `<div class="vc-badges">${item.pos ? `<span class="vc-pos">${esc(item.pos)}</span>` : ""}<span class="vc-lvl">${esc(item.level || "B1")}</span></div>`
+      + `</div>`
+      + `<button type="button" class="say2" data-say="${esc(item.word)}" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button>`
+      + `</div>`
+      + `<div class="vc-uz">${esc(item.uz)}</div>`
+      + (item.def ? `<p class="vc-def">${esc(item.def)}</p>` : "")
+      + (item.ex ? `<div class="vc-ex"><p class="ex-en">“${esc(item.ex)}”</p>${item.ex_uz ? `<p class="ex-uz">${esc(item.ex_uz)}</p>` : ""}</div>` : "")
+      + synsHTML
+      + `<div class="vc-foot"><button type="button" class="btn sm${isSaved ? " alt" : ""}" data-save-idx="${idx}">${isSaved ? "✓ Saved in Deck" : "+ Save to Deck"}</button></div>`
+      + `</article>`;
+  }).join("");
+}
+
+async function searchVocab(query) {
+  const q = String(query || "").trim();
+  if (!q) return;
+  activeCat = null;
+  renderCategories();
+  $("vq").value = q;
+  $("vstatus").textContent = `Searching dictionary for “${q}”…`;
+  showVocabSkeleton(3);
+  try {
+    const j = await api("/api/vocab/search?q=" + encodeURIComponent(q));
+    renderVocabItems(j.words || [], `Dictionary results for “${q}”`);
+  } catch (err) {
+    $("vstatus").textContent = "";
+    $("vresults").innerHTML = `<p class="sub" style="color:var(--bad);">${esc(err.message)}</p>`;
+  }
+}
+
+async function loadVocabCategory(id, name) {
+  activeCat = id;
+  renderCategories();
+  $("vstatus").textContent = `Loading 15 essential words for ${name}…`;
+  showVocabSkeleton(6);
+  try {
+    const j = await api("/api/vocab/category?id=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(name));
+    renderVocabItems(j.words || [], `${name} — ${(j.words || []).length} words`);
+  } catch (err) {
+    $("vstatus").textContent = "";
+    $("vresults").innerHTML = `<p class="sub" style="color:var(--bad);">${esc(err.message)}</p>`;
+  }
+}
+
+$("vsf").onsubmit = (e) => {
+  e.preventDefault();
+  searchVocab($("vq").value);
+};
+
+$("vcats").addEventListener("click", (e) => {
+  const btn = e.target.closest(".cat-btn");
+  if (!btn) return;
+  loadVocabCategory(btn.dataset.id, btn.dataset.name);
+});
+
+$("vresults").addEventListener("click", (e) => {
+  const sy = e.target.closest("[data-say]");
+  if (sy) return say(sy.dataset.say);
+  const syn = e.target.closest("[data-syn]");
+  if (syn) return searchVocab(syn.dataset.syn);
+  const sv = e.target.closest("[data-save-idx]");
+  if (sv) {
+    const item = vocabItems[+sv.dataset.saveIdx];
+    if (item) openSaveModal(item);
+  }
+});
+
+/* ================= Save From Dictionary Modal ================= */
+function openSaveModal(item) {
+  $("sm-word").textContent = "Save “" + item.word + "”";
+  $("sm-front").value = item.word || "";
+  $("sm-back").value = item.uz || "";
+  $("sm-sent").value = item.ex || "";
+  $("sm-deck").innerHTML = buildDeckOptionsHTML(decks[0] && decks[0].id);
+  $("sm-deck-new").hidden = true;
+  $("sm-deck-new").value = "";
+  $("savem").hidden = false;
+}
+$("savex").onclick = () => { $("savem").hidden = true; };
+$("savem").addEventListener("mousedown", (e) => { if (e.target === $("savem")) $("savem").hidden = true; });
+$("sm-deck").onchange = () => {
+  const isNew = $("sm-deck").value === "__new__";
+  $("sm-deck-new").hidden = !isNew;
+  if (isNew) $("sm-deck-new").focus();
+};
+$("savef").onsubmit = async (e) => {
+  e.preventDefault();
+  const front = $("sm-front").value.trim();
+  const back = $("sm-back").value.trim();
+  const sentence = $("sm-sent").value.trim();
+  const type = $("sm-type").value;
+  if (!front || !back) return toast("Please enter both front and back text.");
+  const b = $("sm-go");
+  b.disabled = true;
+  b.textContent = "Saving…";
+  try {
+    const deckId = await resolveDeckId($("sm-deck"), $("sm-deck-new"));
+    const j = await api("/api/cards", "POST", { deck_id: deckId, front, back, sentence, type });
+    await refreshLibrary();
+    stats = j.stats || stats;
+    paintStats();
+    bump();
+    markSaved();
+    $("savem").hidden = true;
+    toast("Saved to Anki deck!");
+    if (vocabItems.length) renderVocabItems(vocabItems, $("vstatus").textContent);
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    b.disabled = false;
+    b.textContent = "+ Save Card";
+  }
+};
 
 /* ================= My words: Anki style decks & cards ================= */
 let filter = "all";
-const dueText = (w) => { const d = w.due - Date.now(); if (d <= 0) return "Due now"; const h = d / 36e5; return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d"; };
+const dueText = (w) => {
+  const d = w.due - Date.now();
+  if (d <= 0) return "Due now";
+  const h = d / 36e5;
+  return h < 24 ? "in " + Math.max(1, Math.round(h)) + " h" : "in " + Math.round(h / 24) + " d";
+};
 const STATE = { new: "New", learning: "Learning", mastered: "Mastered" };
 
 function cardHTML(w) {
-  const frontText = w.card_type === "2" ? esc(w.meaning) : esc(w.word);
-  const backText = esc(w.meaning);
-  const typeLabel = w.card_type === "2" ? "2-tur (O'zbekcha)" : "1-tur (Inglizcha)";
+  const isRev = w.dir === 1;
+  const typeLabel = isRev ? "UZ → EN (Teskari)" : "EN → UZ";
+  const sayWord = isRev ? w.back : w.front;
   return '<article class="fc-card" data-id="' + w.id + '">'
-    + '<button class="del" data-id="' + w.id + '" aria-label="Delete">×</button>'
+    + '<button type="button" class="del" data-id="' + w.id + '" aria-label="Delete">×</button>'
     + '<span class="fc-type">' + typeLabel + '</span>'
-    + '<div class="fc-front">' + frontText + ' <button class="say2" data-w="' + esc(w.word) + '" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button></div>'
+    + '<div class="fc-front">' + esc(w.front) + ' <button type="button" class="say2" data-w="' + esc(sayWord) + '" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button></div>'
     + '<div class="fc-divider"></div>'
-    + '<div class="fc-back">' + backText + '</div>'
+    + '<div class="fc-back">' + esc(w.back) + '</div>'
+    + (w.sentence ? '<div class="fc-sent">“' + esc(w.sentence) + '”</div>' : '')
     + '<div class="fs2"><span class="bd ' + w.state + '">' + STATE[w.state] + '</span><span>' + dueText(w) + '</span></div>'
     + '</article>';
 }
 
 function renderWords() {
   const root = $("wbody");
-  if (!words.length) {
-    root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption and press “+ Save”. It will show up here as a flashcard.</p><button class="btn" id="egov">Go to Videos and save your first word</button></div>';
+  if (!cards.length) {
+    root.innerHTML = '<div class="empty"><div class="big">0</div><h2>Words saved</h2><p>Tap any word in a video caption or search the Dictionary and press “+ Save”. It will show up here as an Anki flashcard.</p><button type="button" class="btn" id="egov">Go to Videos and save your first word</button></div>';
     return;
   }
-  const now = Date.now(), cnt = { all: words.length, due: 0, new: 0, learning: 0, mastered: 0 };
-  words.forEach((w) => { cnt[w.state]++; if (w.due <= now) cnt.due++; });
-  const list = words.filter((w) => filter === "all" || (filter === "due" ? w.due <= now : w.state === filter));
-  const chip = (k, l) => '<button class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " · " + cnt[k] + "</button>";
+  const now = Date.now(), cnt = { all: cards.length, due: 0, new: 0, learning: 0, mastered: 0 };
+  cards.forEach((w) => {
+    cnt[w.state]++;
+    if (w.due <= now) cnt.due++;
+  });
+  const list = cards.filter((w) => filter === "all" || (filter === "due" ? w.due <= now : w.state === filter));
+  const chip = (k, l) => '<button type="button" class="chip' + (filter === k ? " on" : "") + '" data-f="' + k + '">' + l + " · " + cnt[k] + "</button>";
 
-  const decks = {};
+  const deckNameById = {};
+  decks.forEach((d) => { deckNameById[d.id] = d.name; });
+
+  const grouped = {};
   list.forEach((w) => {
-    const d = w.deck || "Asosiy";
-    if (!decks[d]) decks[d] = [];
-    decks[d].push(w);
+    const dkId = w.deck || 0;
+    if (!grouped[dkId]) grouped[dkId] = [];
+    grouped[dkId].push(w);
   });
 
   let decksHTML = "";
-  for (const d in decks) {
+  for (const dkId in grouped) {
+    const dName = deckNameById[dkId] || "Asosiy";
     decksHTML += '<div class="anki-deck">'
-      + '<div class="anki-deck-title"><span class="dk-name"><svg><use href="#ic-folder"/></svg>' + esc(d) + '</span><span>' + decks[d].length + ' ta so\'z</span></div>'
-      + '<div class="grid">' + decks[d].map(cardHTML).join("") + '</div>'
+      + '<div class="anki-deck-title">'
+      + '<span class="dk-name"><svg><use href="#ic-folder"/></svg>' + esc(dName) + '</span>'
+      + '<div class="anki-deck-right"><span>' + grouped[dkId].length + ' ta kartochka</span>'
+      + (Number(dkId) > 0 ? '<button type="button" class="dk-del" data-dk="' + dkId + '" title="Delete deck"><svg><use href="#ic-trash"/></svg></button>' : '')
+      + '</div></div>'
+      + '<div class="grid">' + grouped[dkId].map(cardHTML).join("") + '</div>'
       + '</div>';
   }
 
-  root.innerHTML = '<div class="whead"><h2>' + words.length + ' Words saved</h2><button class="btn sm" id="rvs"' + (cnt.due ? "" : " disabled") + '>' + (cnt.due ? "Review " + cnt.due + " due" : "Nothing due") + '</button></div>'
+  root.innerHTML = '<div class="whead"><h2>' + cards.length + ' Flashcards</h2>'
+    + '<div class="whead-act"><button type="button" class="btn sm" id="rvs"' + (cnt.due ? "" : " disabled") + '>' + (cnt.due ? "Review " + cnt.due + " due" : "Nothing due") + '</button></div></div>'
     + '<div class="chips">' + chip("all", "All") + chip("due", "Due") + chip("new", "New") + chip("learning", "Learning") + chip("mastered", "Mastered") + '</div>'
-    + (decksHTML || '<p class="sub">No words here yet.</p>');
+    + (decksHTML || '<p class="sub">No cards in this filter.</p>');
 }
 
 $("wbody").addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("#egov")) return go("videos");
-  const ch = t.closest(".chip"); if (ch) { filter = ch.dataset.f; return renderWords(); }
+  const ch = t.closest(".chip");
+  if (ch) { filter = ch.dataset.f; return renderWords(); }
   if (t.closest("#rvs")) return startReview();
-  const sy = t.closest(".say2"); if (sy) return say(sy.dataset.w);
+  const sy = t.closest(".say2");
+  if (sy) return say(sy.dataset.w);
+  const dkDel = t.closest(".dk-del");
+  if (dkDel) {
+    if (!confirm("Ushbu bo'lim va undagi barcha kartochkalarni o'chirasizmi?")) return;
+    try {
+      const j = await api("/api/decks/" + dkDel.dataset.dk, "DELETE");
+      await refreshLibrary();
+      stats = j.stats || stats;
+      paintStats();
+      renderWords();
+      markSaved();
+      toast("Bo'lim o'chirildi");
+    } catch (err) { toast(err.message); }
+    return;
+  }
   const d = t.closest(".del");
   if (d) {
-    try { const j = await api("/api/words/" + d.dataset.id, "DELETE"); words = words.filter((x) => x.id !== +d.dataset.id); stats = j.stats; paintStats(); renderWords(); markSaved(); }
-    catch (err) { toast(err.message); }
+    try {
+      const j = await api("/api/cards/" + d.dataset.id, "DELETE");
+      await refreshLibrary();
+      stats = j.stats || stats;
+      paintStats();
+      renderWords();
+      markSaved();
+    } catch (err) { toast(err.message); }
     return;
   }
 });
@@ -1371,40 +1746,65 @@ function sched(w, g) {
   return { ivl, label: ivl + " d" };
 }
 let rq = [], rtotal = 0, rc = null, shown = false;
+
 function startReview() {
   const now = Date.now();
-  rq = words.filter((w) => w.due <= now).sort((a, b) => a.due - b.due);
+  rq = cards.filter((w) => w.due <= now).sort((a, b) => a.due - b.due);
   if (!rq.length) return toast("Nothing to review right now.");
-  rtotal = rq.length; $("rvm").hidden = false; nextCard();
+  rtotal = rq.length;
+  $("rvm").hidden = false;
+  nextCard();
 }
-function nextCard() { if (!rq.length) return finishReview(); rc = rq[0]; shown = false; drawReview(); }
+function nextCard() {
+  if (!rq.length) return finishReview();
+  rc = rq[0];
+  shown = false;
+  drawReview();
+}
 function drawReview() {
   const w = rc, r = $("rv");
-  const frontText = w.card_type === "2" ? esc(w.meaning) : esc(w.word);
-  const backText = esc(w.meaning);
-  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>Review · ' + esc(w.deck || "Asosiy") + '</span><span>' + (rtotal - rq.length + 1) + " / " + rtotal + "</span></div>"
-    + '<div class="rw" style="justify-content:center;">' + frontText + '<button class="say2" id="rvsay" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button></div><p class="rs">“' + esc(w.sentence) + "”</p>"
-    + (shown ? '<p class="rm">' + backText + '</p><div class="gr"><button class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button><button data-g="1">Good<small>' + sched(w, 1).label + '</small></button><button class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
-      : '<button class="btn" id="rvshow">Show answer</button>');
+  const dk = decks.find((d) => d.id === w.deck);
+  const deckName = dk ? dk.name : "Asosiy";
+  const sayWord = w.dir === 1 ? w.back : w.front;
+  r.innerHTML = '<button type="button" class="cx" id="rvx" aria-label="Close">×</button>'
+    + '<div class="top"><span>Review · ' + esc(deckName) + '</span><span>' + (rtotal - rq.length + 1) + " / " + rtotal + "</span></div>"
+    + '<div class="rw">' + esc(w.front) + '<button type="button" class="say2" id="rvsay" aria-label="Pronounce"><svg><use href="#ic-vol"/></svg></button></div>'
+    + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + '”</p>' : '<p class="rs"></p>')
+    + (shown
+      ? '<p class="rm">' + esc(w.back) + '</p><div class="gr">'
+        + '<button type="button" class="g0" data-g="0">Again<small>' + sched(w, 0).label + '</small></button>'
+        + '<button type="button" data-g="1">Good<small>' + sched(w, 1).label + '</small></button>'
+        + '<button type="button" class="g2" data-g="2">Easy<small>' + sched(w, 2).label + "</small></button></div>"
+      : '<button type="button" class="btn" id="rvshow">Show answer</button>');
 }
 function finishReview() {
-  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="fin-ic"><svg><use href="#ic-check"/></svg></div><h2>Session complete</h2><p class="sub">Great work. Come back when more words are due.</p><button class="btn" id="rvx2">Done</button></div>';
+  $("rv").innerHTML = '<button type="button" class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="fin-ic"><svg><use href="#ic-check"/></svg></div><h2>Session complete</h2><p class="sub">Great work. Come back when more words are due.</p><button type="button" class="btn" id="rvx2">Done</button></div>';
 }
-function closeReview() { $("rvm").hidden = true; renderWords(); }
+function closeReview() {
+  $("rvm").hidden = true;
+  renderWords();
+}
 $("rv").addEventListener("click", async (e) => {
   const t = e.target;
   if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
-  if (t.closest("#rvsay")) return say(rc.word);
+  if (t.closest("#rvsay") && rc) return say(rc.dir === 1 ? rc.back : rc.front);
   if (t.closest("#rvshow")) { shown = true; return drawReview(); }
   const g = t.closest("[data-g]");
   if (g && rc) {
-    const grade = +g.dataset.g, cardNow = rc; g.disabled = true;
+    const grade = +g.dataset.g, cardNow = rc;
+    g.disabled = true;
     try {
-      const j = await api("/api/words/" + cardNow.id + "/review", "POST", { grade });
-      const k = words.findIndex((x) => x.id === cardNow.id); if (k >= 0) words[k] = Object.assign(words[k], j.word);
-      rq.shift(); if (grade === 0) rq.push(words[k]);
+      const j = await api("/api/cards/" + cardNow.id + "/review", "POST", { grade });
+      const updated = j.card || j.word;
+      const k = cards.findIndex((x) => x.id === cardNow.id);
+      if (k >= 0 && updated) cards[k] = Object.assign(cards[k], updated);
+      rq.shift();
+      if (grade === 0 && k >= 0) rq.push(cards[k]);
       nextCard();
-    } catch (err) { g.disabled = false; toast(err.message); }
+    } catch (err) {
+      g.disabled = false;
+      toast(err.message);
+    }
   }
 });
 $("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
@@ -1413,8 +1813,13 @@ $("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) close
 (async function boot() {
   setMode("login");
   if (!token) return;
-  try { const m = await api("/api/me"); await enter(m.user); }
-  catch (e) { if (e.status === 401) signedOut(); else { toast(e.message); } }
+  try {
+    const m = await api("/api/me");
+    await enter(m.user);
+  } catch (e) {
+    if (e.status === 401) signedOut();
+    else toast(e.message);
+  }
 })();
 })();
 </script>
