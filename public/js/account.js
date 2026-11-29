@@ -1,32 +1,37 @@
 "use strict";
 
-/* ================= landing ================= */
 if (LANDING_VIDEO) { const v = $("bgv"); v.src = LANDING_VIDEO; v.hidden = false; v.play().catch(() => {}); v.onerror = () => { v.hidden = true; }; $("demo").hidden = true; }
 const DEMO = [["She", "looked", "really", "exhausted", "today."], ["Could", "you", "give", "me", "a", "hand?"], ["It's", "a", "piece", "of", "cake!"]];
 let dn = 0;
 setInterval(() => {
   if ($("landing").hidden || $("demo").hidden) return;
-  const s = DEMO[Math.floor(dn / 6) % 3], j = dn % 6; // 3 sentences x 6 steps x ~0.55s = 10s loop
+  const s = DEMO[Math.floor(dn / 6) % 3], j = dn % 6;
   $("dl").innerHTML = s.map((w, k) => "<span" + (k === j ? ' class="on"' : "") + ">" + esc(w) + "</span>").join(" ");
   dn++;
 }, 555);
 
-/* ================= auth ================= */
 let mode = "login";
 function setMode(m) {
   mode = m;
-  $("tl").classList.toggle("on", m === "login"); $("ts").classList.toggle("on", m === "signup");
-  $("nm").hidden = m === "login";
-  $("pw").autocomplete = m === "login" ? "current-password" : "new-password";
-  $("go").textContent = m === "login" ? "Log in" : "Create account";
-  $("at").textContent = m === "login" ? "Welcome back" : "Create your account";
-  $("asub").textContent = m === "login" ? "Log in to continue learning." : "It takes 10 seconds. No card needed.";
+  const login = m === "login", signup = m === "signup", verify = m === "verify", forgot = m === "forgot", reset = m === "reset";
+  $("tl").classList.toggle("on", login); $("ts").classList.toggle("on", signup);
+  $("nm").hidden = !signup;
+  $("em").hidden = false;
+  $("pwbox").hidden = verify || forgot;
+  $("code").hidden = !(verify || reset);
+  $("forgot").hidden = !login;
+  $("pw").autocomplete = login ? "current-password" : "new-password";
+  $("pw").placeholder = reset ? "New password (6+ characters)" : "Password (6+ characters)";
+  $("go").textContent = login ? "Log in" : signup ? "Create account" : forgot ? "Send code" : verify ? "Confirm email" : "Save password";
+  $("at").textContent = login ? "Welcome back" : signup ? "Create your account" : forgot ? "Forgot password" : verify ? "Check your email" : "New password";
+  $("asub").textContent = verify ? "We sent a 6-digit code. It expires in 15 minutes." : forgot ? "We will send a code if this email has an account." : reset ? "Enter the code and a new password." : login ? "Log in to continue learning." : "It takes 10 seconds. No card needed.";
   $("err").textContent = "";
 }
 function openAuth(m) { setMode(m); $("authm").hidden = false; setTimeout(() => (m === "signup" ? $("nm") : $("em")).focus(), 50); }
 function closeAuth() { $("authm").hidden = true; }
 $("tl").onclick = () => setMode("login");
 $("ts").onclick = () => setMode("signup");
+$("forgot").onclick = () => setMode("forgot");
 $("cs").onclick = () => openAuth("signup");
 $("cl").onclick = () => openAuth("login");
 $("tlog").onclick = () => openAuth("login");
@@ -39,15 +44,39 @@ $("af").onsubmit = async (e) => {
   er.textContent = "";
   if (mode === "signup" && !name) return (er.textContent = "Please enter your name.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return (er.textContent = "That email does not look right.");
-  if (pw.length < 6) return (er.textContent = "Password must be at least 6 characters.");
-  const b = $("go"), label = b.textContent; b.disabled = true; b.textContent = "Please wait…";
+  if ((mode === "login" || mode === "signup" || mode === "reset") && pw.length < 6) return (er.textContent = "Password must be at least 6 characters.");
+  if ((mode === "verify" || mode === "reset") && !/^\d{6}\( /.test( \)("code").value.trim())) return (er.textContent = "Enter the 6-digit code.");
+  const b = $("go"); b.disabled = true; b.textContent = "Please wait…";
   try {
+    if (mode === "forgot") {
+      await api("/api/forgot", "POST", { email });
+      setMode("reset");
+      return;
+    }
+    if (mode === "verify") {
+      const j = await api("/api/verify", "POST", { email, code: $("code").value.trim() });
+      token = j.token; ls.set("tbl_token", token);
+      await enter(j.user);
+      closeAuth(); $("pw").value = ""; $("code").value = "";
+      return;
+    }
+    if (mode === "reset") {
+      await api("/api/reset", "POST", { email, code: $("code").value.trim(), password: pw });
+      $("pw").value = ""; $("code").value = "";
+      setMode("login");
+      $("err").textContent = "Password updated. Log in.";
+      return;
+    }
     const j = await api(mode === "login" ? "/api/login" : "/api/register", "POST", { name, email, password: pw });
+    if (j.needVerify) { setMode("verify"); return; }
     token = j.token; ls.set("tbl_token", token);
     await enter(j.user);
     closeAuth(); $("pw").value = "";
-  } catch (err) { er.textContent = err.message; }
-  finally { b.disabled = false; b.textContent = label; }
+  } catch (err) {
+    if (/code we sent/i.test(err.message || "")) setMode("verify");
+    $("err").textContent = err.message;
+  }
+  finally { b.disabled = false; }
 };
 
 async function enter(user) {
@@ -57,7 +86,7 @@ async function enter(user) {
   document.body.classList.remove("land");
   $("landing").hidden = true; $("tlog").hidden = true; $("pill").hidden = false; $("app").hidden = false;
   paintProfile(); paintStats(); go("videos");
-  setTimeout(() => { if (me) vocLoad(); }, 3000); // fetch the dictionary index quietly (a few KB after the first time)
+  setTimeout(() => { if (me) vocLoad(); }, 3000);
 }
 function signedOut() {
   token = null; ls.del("tbl_token"); me = null; adm = false; V.open = null; V.q = ""; V.ai = null; $("vq").value = ""; decks = []; cards = []; stats = { words: 0, videos: 0 }; tdy = null; recent = [];
@@ -68,7 +97,6 @@ function signedOut() {
 $("out").onclick = async () => { try { await api("/api/logout", "POST", {}); } catch (e) {} signedOut(); };
 $("logo").onclick = () => { if (me) go("videos"); else closeAuth(); window.scrollTo(0, 0); };
 
-/* ================= navigation ================= */
 function go(v) {
   document.querySelectorAll(".view").forEach((s) => s.classList.toggle("cur", s.id === "v-" + v));
   document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
