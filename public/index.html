@@ -23,7 +23,6 @@
   </div>
 </header>
 
-<!-- ============ LANDING ============ -->
 <section id="landing">
   <video id="bgv" autoplay muted loop playsinline preload="auto" hidden></video>
   <div id="demo" aria-hidden="true"><div class="fake"></div><div id="dl"></div></div>
@@ -38,7 +37,6 @@
   </div>
 </section>
 
-<!-- ============ AUTH ============ -->
 <div class="modal" id="authm" hidden>
   <form class="card" id="af" novalidate>
     <button type="button" class="cx" id="ac" aria-label="Close">×</button>
@@ -48,14 +46,15 @@
     <div class="f">
       <input id="nm" name="name" type="text" placeholder="Your name" autocomplete="name" hidden>
       <input id="em" name="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none">
-      <div class="pw"><input id="pw" name="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+      <div class="pw" id="pwbox"><input id="pw" name="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+      <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" hidden>
+      <button type="button" class="lnk" id="forgot" hidden>Forgot password?</button>
     </div>
     <p id="err" role="alert"></p>
     <button class="btn" id="go" type="submit">Log in</button>
   </form>
 </div>
 
-<!-- ============ APP ============ -->
 <div id="app" hidden>
   <main>
     <section class="view cur" id="v-videos"><div class="in">
@@ -80,7 +79,8 @@
           <p>On YouTube open the video, tap “…more”, then “Show transcript”. Copy all the text, paste it here and press the button. You can also choose a .srt or .vtt file.</p>
           <textarea id="ptxt" placeholder="0:00&#10;Hello everyone…"></textarea>
           <div class="link" style="margin:0"><button class="btn" id="pgo">Use this transcript</button><label class="up2" style="margin:0;flex:none;padding:0 14px">📄 File<input id="pfile" type="file" accept=".srt,.vtt,.txt,text/*" hidden></label></div>
-          <details><summary>Why did it fail?</summary><p id="preason"></p></details>
+          **Summary:**
+Why did it fail?<p id="preason"></p>
         </div>
       </div>
       <div id="cont" hidden><h3>Continue watching</h3><div id="contl" class="cont"></div></div>
@@ -153,7 +153,7 @@
 </div>
 <div id="toast"></div>
 
-<script>/* if one of the files below does not load (weak internet), say so instead of leaving a half-working page */
+<script>
 addEventListener("error", function (e) { var s = e.target; if (s && s.tagName === "SCRIPT" && (s.getAttribute("src") || "").indexOf("/js/") === 0) { var t = document.getElementById("toast"); if (t) { t.textContent = "The page did not load fully. Please reload."; t.classList.add("on"); } } }, true);
 </script>
 <script src="/js/core.js"></script>
