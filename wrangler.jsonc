@@ -3,6 +3,9 @@
     "main": "src/worker.js",
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "compatibility_date": "2025-06-01",
+"vars": {
+  "EMAIL_FROM": "TheBestLearning <kod@thebestlearning.uz>"
+},
   "ai": { "binding": "AI" },
   "d1_databases": [
     {
