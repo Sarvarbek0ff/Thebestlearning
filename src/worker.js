@@ -1,24 +1,22 @@
 /* TheBestLearning – router: every request starts here */
 import { analysis } from "./analysis.js";
-import { authUser, login, register } from "./auth.js";
+import { authUser, login, register, resetPassword, sendCode, verifyEmail } from "./auth.js";
 import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, stats, todayInfo } from "./cards.js";
 import { cacheGet, cachePut, init } from "./db.js";
 import { isAdmin, vocabAi, vocabCard, vocabImport, vocabIndex } from "./dictionary.js";
 import { gemini } from "./gemini.js";
 import { pwaResponse } from "./pwa.js";
-import { PRAC_MAX, PRAC_REQ, answer, dayNum } from "./srs.js";
+import { PRAC_MAX, PRAC_REQ, answer, dayNum, dayStart } from "./srs.js";
 import { translateLines, translateQuick, translateWordDetails, translateWords } from "./translate.js";
 import { HttpError, clean, json, sha } from "./util.js";
 import { ytCaptions } from "./youtube.js";
 
-/* ---------- router ---------- */
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, m = req.method;
     if (!p.startsWith("/api/")) {
       const pwa = pwaResponse(p);
       if (pwa) return pwa;
-      // Cloudflare serves the files in public/ by itself. Any other address that reaches the Worker shows the main page.
       return env.ASSETS.fetch(new Request(new URL("/", url)));
     }
     try {
@@ -28,6 +26,9 @@ export default {
 
       if (p === "/api/register" && m === "POST") return json(await register(env, body));
       if (p === "/api/login" && m === "POST") return json(await login(env, body));
+      if (p === "/api/verify" && m === "POST") return json(await verifyEmail(env, body));
+      if (p === "/api/forgot" && m === "POST") return json(await sendCode(env, body, "reset"));
+      if (p === "/api/reset" && m === "POST") return json(await resetPassword(env, body));
 
       const user = await authUser(req, env);
       if (!user) throw new HttpError("Please sign in again", 401);
@@ -39,7 +40,6 @@ export default {
       }
       if (p === "/api/me" && m === "GET") return json({ user, stats: await stats(env, user.id), today: await todayInfo(env, user.id), admin: await isAdmin(env, user) });
 
-      /* videos */
       if (p === "/api/videos" && m === "GET") return json({ videos: await recentVideos(env, user.id) });
       if (p === "/api/videos" && m === "POST") {
         const key = clean(body.key, 200);
@@ -49,7 +49,6 @@ export default {
           .bind(user.id, key, body.kind === "yt" ? "yt" : "file", clean(body.title, 120) || null, now).run();
         return json({ stats: await stats(env, user.id), videos: await recentVideos(env, user.id) });
       }
-      // where the video stopped (so it can continue there) and the seconds watched (for the daily goal and the streak)
       if (p === "/api/progress" && m === "PUT") {
         const key = clean(body.key, 200), pos = Math.max(0, +body.pos || 0), dur = Math.max(0, +body.dur || 0), watch = Math.min(120, Math.max(0, Math.round(+body.watch || 0)));
         const ops = [];
@@ -64,7 +63,6 @@ export default {
         return json({ today: await todayInfo(env, user.id) });
       }
 
-      /* progress analysis, exercises (practice points), pronunciation tip */
       if (p === "/api/analysis" && m === "GET") return json(await analysis(env, user.id));
       if (p === "/api/practice" && m === "POST") {
         const n = Math.min(PRAC_REQ, Math.max(0, Math.round(+body.correct || 0))), day = dayNum(Date.now());
@@ -81,7 +79,6 @@ export default {
         return json({ tip: text.trim().slice(0, 400) });
       }
 
-      /* decks */
       if (p === "/api/decks" && m === "GET") {
         const { results } = await env.DB.prepare("SELECT id,name,created FROM decks WHERE user_id = ?1 ORDER BY name COLLATE NOCASE").bind(user.id).all();
         return json({ decks: results });
@@ -96,7 +93,6 @@ export default {
         return json({ stats: await stats(env, user.id) });
       }
 
-      /* cards */
       if (p === "/api/cards" && m === "GET") {
         const { results } = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE user_id = ?1 ORDER BY created DESC, id DESC").bind(user.id).all();
         return json({ cards: results.map(outCard) });
@@ -132,9 +128,12 @@ export default {
           const w = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
           if (!w) throw new HttpError("Card not found.", 404);
           const now = Date.now(), n = answer(w, g, now, true);
+          const mainId = w.dir === 0 ? w.id : w.nid;
+          const until = dayStart(dayNum(now) + 1);
           await env.DB.batch([
             env.DB.prepare("UPDATE cards SET state=?1, step=?2, reps=?3, ease=?4, ivl=?5, lapses=?6, due=?7, lastat=?8, reviewed=reviewed+1 WHERE id=?9 AND user_id=?10")
               .bind(n.state, n.step, n.reps, n.ease, n.ivl, n.lapses, n.due, now, id, user.id),
+            env.DB.prepare("UPDATE cards SET buried = ?1 WHERE user_id = ?2 AND id != ?3 AND (id = ?4 OR nid = ?4)").bind(until, user.id, id, mainId),
             env.DB.prepare("INSERT INTO revlog(user_id,card_id,ts,grade,state,ivl) VALUES(?1,?2,?3,?4,?5,?6)").bind(user.id, id, now, g, w.state, n.ivl),
             env.DB.prepare("INSERT INTO daily(user_id,day,ans,newc,revc) VALUES(?1,?2,1,?3,?4) ON CONFLICT(user_id,day) DO UPDATE SET ans = ans + 1, newc = newc + ?3, revc = revc + ?4")
               .bind(user.id, dayNum(now), w.state === 0 ? 1 : 0, w.state === 2 ? 1 : 0),
@@ -144,7 +143,6 @@ export default {
         }
       }
 
-      /* saved captions: a long podcast is transcribed once, and an interrupted job can continue */
       if (p === "/api/captions" && m === "GET") {
         const key = clean(url.searchParams.get("key"), 200);
         const r = key ? await env.DB.prepare("SELECT data,upto,total,done FROM caps WHERE user_id = ?1 AND vkey = ?2").bind(user.id, key).first() : null;
@@ -159,7 +157,6 @@ export default {
         return json({ ok: true });
       }
 
-      /* AI */
       if (p === "/api/transcribe" && m === "POST") {
         if (!env.AI) throw new HttpError("Workers AI is not connected (binding AI).", 500);
         const audio = String(body.audio || "");
@@ -209,7 +206,6 @@ export default {
         return json({ lines: lines.length ? await translateLines(env, lines) : [] });
       }
 
-      /* vocabulary */
       if (p === "/api/vocab/index" && m === "GET") return json(await vocabIndex(env, url.searchParams.get("v")));
       if (p === "/api/vocab/ai" && m === "POST") return json(await vocabAi(env, user.id, body.q));
       if (p === "/api/vocab/import" && m === "POST") {
