@@ -1,9 +1,5 @@
 "use strict";
 
-/* ================= SRS review (Anki-style: Again / Hard / Good / Easy) ================= */
-// The server decides when a card comes back and also sends the labels under the buttons (1m 6m 10m 4d).
-// New cards go through the learning steps (1 min, 10 min), then come back after 1 day and the interval grows.
-// A learning card that is due within 20 minutes is shown early when nothing else is left (Anki's "learn ahead").
 const LEARN_AHEAD = 20 * 60000;
 const BTN = [["Again", "g1"], ["Hard", "g2"], ["Good", "g3"], ["Easy", "g4"]];
 let sess = null, rc = null, shown = false, answering = false;
@@ -11,10 +7,13 @@ let sess = null, rc = null, shown = false, answering = false;
 async function startReview(deckId) {
   pauseP();
   if (!tdy || Date.now() >= tdy.start + 864e5) await refreshToday();
-  const now = Date.now(), end = dayEnd(), t = tdy, scope = cards.filter((c) => !deckId || c.deck === deckId);
-  const L = scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD);
-  const R = scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.due - b.due).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
-  const N = scope.filter((c) => c.st === 0).sort((a, b) => a.created - b.created || a.id - b.id).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
+  const now = Date.now(), end = dayEnd(), t = tdy;
+  const scope = cards.filter((c) => (!deckId || c.deck === deckId) && !(c.buried > now));
+  const seen = new Set();
+  const one = (list) => list.filter((c) => { const k = c.nid || c.id; if (seen.has(k)) return false; seen.add(k); return true; });
+  const L = one(scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD).sort((a, b) => a.dir - b.dir || a.due - b.due));
+  const R = one(scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.dir - b.dir || a.due - b.due)).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
+  const N = one(scope.filter((c) => c.st === 0).sort((a, b) => a.dir - b.dir || a.created - b.created || a.id - b.id)).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
   if (!L.length && !R.length && !N.length) return toast("Nothing to review right now.");
   sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now() };
   $("rvm").hidden = false; nextCard();
@@ -43,7 +42,13 @@ async function answerCard(grade) {
   try {
     const j = await api("/api/cards/" + c.id + "/review", "POST", { grade });
     Object.assign(c, j.card);
-    for (const a of [sess.L, sess.R, sess.N]) { const i = a.indexOf(c); if (i >= 0) a.splice(i, 1); }
+    const buryId = c.dir === 0 ? c.id : c.nid;
+    for (const a of [sess.L, sess.R, sess.N]) {
+      for (let i = a.length - 1; i >= 0; i--) {
+        const o = a[i];
+        if (o.id === c.id || (o.id !== c.id && (o.nid === buryId || o.id === buryId))) a.splice(i, 1);
+      }
+    }
     if ((c.st === 1 || c.st === 3) && c.due <= Date.now() + LEARN_AHEAD) sess.L.push(c);
     sess.done++; if (j.today) setToday(j.today);
     nextCard();
@@ -64,7 +69,7 @@ $("rv").addEventListener("click", (e) => {
   if (t.closest("#rvshow")) { shown = true; return drawReview(); }
   const g = t.closest("[data-g]"); if (g) answerCard(+g.dataset.g);
 });
-document.addEventListener("keydown", (e) => { // desktop: Space / Enter = show answer, then 1-4 (Space = Good)
+document.addEventListener("keydown", (e) => {
   if ($("rvm").hidden || !rc || !sess || e.target.matches("input,textarea")) return;
   const k = e.key, ok = k === " " || k === "Enter";
   if (!shown && ok) { e.preventDefault(); e.stopPropagation(); shown = true; drawReview(); }
