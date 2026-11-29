@@ -59,7 +59,6 @@ const SCHEMA = [
     updated INTEGER NOT NULL,
     PRIMARY KEY(user_id, vkey))`,
 ];
-// Tables added after the first version, and the columns added to the old tables (see MIGRATIONS).
 const SCHEMA2 = [
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS revlog (
@@ -80,7 +79,6 @@ const SCHEMA2 = [
     saved INTEGER NOT NULL DEFAULT 0,
     watch INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user_id, day))`,
-  // Vocabulary: words prepared by the admin (src = seed) and cards made by AI on demand (src = ai).
   `CREATE TABLE IF NOT EXISTS vocab (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     w TEXT NOT NULL,
@@ -106,20 +104,30 @@ const SCHEMA2 = [
     day INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user_id, day))`,
+  `CREATE TABLE IF NOT EXISTS email_codes (
+    email TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    salt TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    expires INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    PRIMARY KEY(email, purpose))`,
 ];
-// Every step runs once; the number of finished steps is kept in the meta table.
 const MIGRATIONS = [
-  "ALTER TABLE cards ADD COLUMN state INTEGER NOT NULL DEFAULT 0", // 0 new, 1 learning, 2 review, 3 relearning
+  "ALTER TABLE cards ADD COLUMN state INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE cards ADD COLUMN step INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE cards ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE cards ADD COLUMN lastat INTEGER NOT NULL DEFAULT 0",
-  "UPDATE cards SET state = CASE WHEN ivl > 0 THEN 2 ELSE 1 END WHERE state = 0 AND reviewed > 0", // cards you already studied keep their progress
+  "UPDATE cards SET state = CASE WHEN ivl > 0 THEN 2 ELSE 1 END WHERE state = 0 AND reviewed > 0",
   "ALTER TABLE users ADD COLUMN goal INTEGER NOT NULL DEFAULT 10",
   "ALTER TABLE videos ADD COLUMN pos REAL NOT NULL DEFAULT 0",
   "ALTER TABLE videos ADD COLUMN dur REAL NOT NULL DEFAULT 0",
   "ALTER TABLE videos ADD COLUMN updated INTEGER NOT NULL DEFAULT 0",
   "UPDATE videos SET updated = created WHERE updated = 0",
-  "ALTER TABLE daily ADD COLUMN prac INTEGER NOT NULL DEFAULT 0", // practice points (exercises)
+  "ALTER TABLE daily ADD COLUMN prac INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1",
+  "ALTER TABLE cards ADD COLUMN buried INTEGER NOT NULL DEFAULT 0",
 ];
 let ready = null;
 async function setup(env) {
@@ -137,7 +145,6 @@ export function init(env) {
   return ready;
 }
 
-/* ---------- cache (translations and YouTube captions are shared by all users) ---------- */
 export const ck = async (kind, a, b = "") => kind + ":" + (await sha(String(a) + "\n" + b)).slice(0, 40);
 export async function cacheGet(env, keys) {
   const out = {};
