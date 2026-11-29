@@ -1,8 +1,6 @@
 /* TheBestLearning – YouTube captions */
 
-/* ---------- YouTube captions ---------- */
 const tsec = (s) => { const p = String(s).replace(",", ".").split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0]; };
-// short cues -> sentence-sized caption lines
 function mergeCues(cues) {
   const out = [];
   let cur = null;
@@ -16,12 +14,29 @@ function mergeCues(cues) {
   if (cur) out.push(cur);
   return out;
 }
-// WebVTT, SRT or TTML text -> caption lines
 function parseCaptionText(raw) {
-  const t = String(raw).replace(/^﻿/, "").replace(/\r/g, "");
+  const t = String(raw).replace(/^\uFEFF/, "").replace(/\r/g, "");
   const cues = [];
-  if (/<tt[\s>]/.test(t)) {
-    for (const m of t.matchAll(/<p [^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/p>/g)) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: m[3].replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "") });
+  const plain = (x) => String(x).replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+  if (/<text[\s>]/.test(t)) {
+    for (const m of t.matchAll(/<text\b([^>]*)>([\s\S]*?)<\/text>/g)) {
+      const start = parseFloat((m[1].match(/start="([^"]+)"/) || [])[1] || "0");
+      const dur = parseFloat((m[1].match(/dur="([^"]+)"/) || [])[1] || "2");
+      const text = plain(m[2]);
+      if (text) cues.push({ start, end: start + dur, text });
+    }
+  } else if (/<timedtext[\s>]/.test(t) || /<p\b[^>]*\bt="/.test(t)) {
+    for (const m of t.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/g)) {
+      const start = +((m[1].match(/\bt="([^"]+)"/) || [])[1] || 0);
+      const dur = +((m[1].match(/\bd="([^"]+)"/) || [])[1] || 2000);
+      const text = plain(m[2]);
+      if (text) cues.push({ start: start / 1000, end: (start + dur) / 1000, text });
+    }
+  } else if (/<tt[\s>]/.test(t)) {
+    for (const m of t.matchAll(/<p [^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/p>/g)) {
+      const text = plain(m[3]);
+      if (text) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text });
+    }
   } else {
     let prev = [];
     for (const b of t.split(/\n{2,}/)) {
@@ -30,26 +45,25 @@ function parseCaptionText(raw) {
       const m = lines[k].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/);
       if (!m) continue;
       const own = lines.slice(k + 1).map((l) => l.replace(/<[^>]+>/g, "").trim()).filter(Boolean);
-      const fresh = own.filter((l) => !prev.includes(l)); // auto captions repeat the previous line
+      const fresh = own.filter((l) => !prev.includes(l));
       prev = own;
       if (fresh.length) cues.push({ start: tsec(m[1]), end: tsec(m[2]), text: fresh.join(" ") });
     }
   }
-  const dec = (x) => x.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const dec = (x) => x.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'");
   const segs = mergeCues(cues.map((c) => ({ ...c, text: dec(c.text) })));
   if (!segs.length) throw new Error("empty captions");
   return segs;
 }
 
 const YT_CLIENTS = [
-  { ctx: { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en", gl: "US" }, ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", n: 28 },
   { ctx: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en", gl: "US" }, ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip", n: 3 },
   { ctx: { clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en", gl: "US" }, ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", n: 5 },
+  { ctx: { clientName: "ANDROID_VR", clientVersion: "1.65.10", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en", gl: "US" }, ua: "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", n: 28 },
 ];
 const tmo = (ms) => AbortSignal.timeout(ms);
 const isEn = (x) => /^en/i.test(x || "");
 
-// The list of caption tracks of a YouTube video. Every failure reason is collected in `why` so the page can show it.
 async function ytTracks(id, why) {
   for (const c of YT_CLIENTS) {
     try {
@@ -75,7 +89,6 @@ async function ytTracks(id, why) {
   return null;
 }
 
-// Free public mirrors of YouTube (they come and go) and, if you add a SUPADATA_API_KEY secret, the Supadata service.
 const PIPED = ["https://pipedapi.kavin.rocks", "https://pipedapi.adminforge.de", "https://api.piped.private.coffee"];
 const INVIDIOUS = ["https://inv.nadeko.net", "https://yewtu.be"];
 async function pipedCaps(h, id) {
@@ -92,14 +105,6 @@ async function invidiousCaps(h, id) {
   if (!s || !s.url) throw new Error("no English track");
   return parseCaptionText(await (await fetch(h + s.url, { signal: tmo(6000) })).text());
 }
-async function supadataCaps(env, id) {
-  const r = await fetch("https://api.supadata.ai/v1/transcript?url=" + encodeURIComponent("https://youtu.be/" + id) + "&lang=en", { headers: { "x-api-key": env.SUPADATA_API_KEY }, signal: tmo(20000) });
-  const j = await r.json();
-  if (!r.ok || !Array.isArray(j.content)) throw new Error("supadata " + r.status);
-  const segs = mergeCues(j.content.map((c) => ({ start: c.offset / 1000, end: (c.offset + (c.duration || 2000)) / 1000, text: c.text })));
-  if (!segs.length) throw new Error("empty");
-  return segs;
-}
 
 export async function ytCaptions(env, id) {
   const why = [];
@@ -109,16 +114,26 @@ export async function ytCaptions(env, id) {
     const t = tracks.find((x) => isEn(x.languageCode) && x.kind !== "asr") || tracks.find((x) => isEn(x.languageCode));
     if (!t) why.push("no English captions on this video");
     else {
-      try {
-        const j = await (await fetch(t.baseUrl + "&fmt=json3", { signal: tmo(8000) })).json();
-        segs = mergeCues((j.events || []).filter((ev) => ev.segs).map((ev) => ({ start: ev.tStartMs / 1000, end: (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000, text: ev.segs.map((x) => x.utf8).join("") })));
-      } catch (e) { why.push("caption file: " + String((e && e.message) || e).slice(0, 40)); }
+      const urls = [t.baseUrl + "&fmt=json3", t.baseUrl + "&fmt=vtt", t.baseUrl + "&fmt=srv3", t.baseUrl];
+      for (const u of urls) {
+        try {
+          const raw = await (await fetch(u, { signal: tmo(8000) })).text();
+          const s = raw.trim();
+          if (s.startsWith("{")) {
+            const j = JSON.parse(s);
+            segs = mergeCues((j.events || []).filter((ev) => ev.segs).map((ev) => ({ start: ev.tStartMs / 1000, end: (ev.tStartMs + (ev.dDurationMs || 2000)) / 1000, text: ev.segs.map((x) => x.utf8).join("") })));
+          } else segs = parseCaptionText(s);
+          if (segs && segs.length) break;
+        } catch (e) {
+          why.push("caption file: " + String((e && e.message) || e).slice(0, 60));
+          segs = null;
+        }
+      }
       if (!segs || !segs.length) why.push("YouTube sent an empty caption file");
     }
   }
   if (!segs || !segs.length) {
     const jobs = PIPED.map((h) => pipedCaps(h, id)).concat(INVIDIOUS.map((h) => invidiousCaps(h, id)));
-    if (env.SUPADATA_API_KEY) jobs.unshift(supadataCaps(env, id));
     try { segs = await Promise.any(jobs); } catch (e) { why.push("backup sources did not answer"); }
   }
   if (!segs || !segs.length) throw new Error(why.join(" · "));
