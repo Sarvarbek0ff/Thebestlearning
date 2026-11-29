@@ -2,20 +2,17 @@
 import { NEW_PER_DAY, PRAC_MAX, REV_PER_DAY, dayNum, dayStart, previews } from "./srs.js";
 import { HttpError, clean } from "./util.js";
 
-/* ---------- decks, cards, SRS ---------- */
 export const stats = async (env, uid) =>
   (await env.DB.prepare("SELECT (SELECT COUNT(*) FROM cards WHERE user_id=?1 AND dir=0) AS words, (SELECT COUNT(*) FROM videos WHERE user_id=?1) AS videos").bind(uid).first()) || { words: 0, videos: 0 };
 
 const stateOf = (r) => (r.state === 0 ? "new" : r.state === 2 && r.ivl >= 21 ? "mastered" : "learning");
-export const CARD_COLS = "id,deck_id,nid,dir,front,back,sentence,reps,ease,ivl,reviewed,due,created,state,step,lapses,lastat";
+export const CARD_COLS = "id,deck_id,nid,dir,front,back,sentence,reps,ease,ivl,reviewed,due,created,state,step,lapses,lastat,buried";
 export const outCard = (r) => ({
   id: r.id, deck: r.deck_id, nid: r.nid, dir: r.dir, front: r.front, back: r.back, sentence: r.sentence || "",
   reps: r.reps, ease: r.ease, ivl: r.ivl, reviewed: r.reviewed, due: r.due, created: r.created,
-  st: r.state, step: r.step, lapses: r.lapses, last: r.lastat, state: stateOf(r), nx: previews(r),
+  st: r.state, step: r.step, lapses: r.lapses, last: r.lastat, buried: r.buried || 0, state: stateOf(r), nx: previews(r),
 });
 
-/* ---------- today: points, daily goal, streak ----------
-   1 point = a card answered, a new word saved, or a minute of video watched. A day with at least 1 point keeps the streak. */
 export async function todayInfo(env, uid) {
   const today = dayNum(Date.now());
   const [dq, uq] = await env.DB.batch([
@@ -47,8 +44,6 @@ export async function newDeck(env, uid, raw) {
   return await env.DB.prepare("INSERT INTO decks(user_id,name,created) VALUES(?1,?2,?3) RETURNING id,name,created").bind(uid, name, Date.now()).first();
 }
 
-// One saved word = one "note": card 1 (English -> Uzbek) and, for type "rev", card 2 (Uzbek -> English).
-// "Words saved" counts the dir=0 cards, so a reversed word is still counted once.
 export async function saveNote(env, uid, b) {
   const deck = await env.DB.prepare("SELECT id FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();
   if (!deck) throw new HttpError("Choose a deck first.");
