@@ -19,16 +19,18 @@ let dn = 0;
 setInterval(() => {
   if ($("landing").hidden || $("demo").hidden) return;
   const s = DEMO[Math.floor(dn / 6) % 3];
-  const j = dn % 6; // 3 sentences x 6 steps x \~0.55s = 10s loop
+  const j = dn % 6; // 3 sentences x 6 steps x ~0.55s = 10s loop
   $("dl").innerHTML = s.map((w, k) => "<span" + (k === j ? ' class="on"' : "") + ">" + esc(w) + "</span>").join(" ");
   dn++;
 }, 555);
 
 /* ================= auth ================= */
+const GOOGLE_CLIENT_ID = "1004702455188-sgcnf81va92cnrkanb3sudkf3umq51t8.apps.googleusercontent.com";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const CODE_RE = /^\d{6}$/;
 
 let mode = "login";
+let gInit = false;
 
 const COPY = {
   login: {
@@ -79,6 +81,7 @@ function setMode(m) {
   $("pwbox").hidden = verify || forgot;
   $("code").hidden = !(verify || reset);
   $("forgot").hidden = !login;
+  if ($("gwrap")) $("gwrap").hidden = !(login || signup);
   $("pw").autocomplete = login ? "current-password" : "new-password";
   $("pw").placeholder = c.pw;
   $("go").textContent = c.go;
@@ -87,9 +90,63 @@ function setMode(m) {
   $("err").textContent = "";
 }
 
+function renderGoogleBtn() {
+  const box = $("gbtn");
+  if (!box || !window.google || !google.accounts || !google.accounts.id) return false;
+  if (!gInit) {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleGoogleCredential,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+    });
+    gInit = true;
+  }
+  box.innerHTML = "";
+  const w = Math.min(340, Math.max(240, (box.parentElement && box.parentElement.clientWidth) || 320));
+  google.accounts.id.renderButton(box, {
+    theme: matchMedia("(prefers-color-scheme: dark)").matches ? "filled_black" : "outline",
+    size: "large",
+    shape: "pill",
+    text: "continue_with",
+    width: w,
+  });
+  return true;
+}
+
+async function handleGoogleCredential(res) {
+  if (!res || !res.credential) return showErr("Google sign-in was cancelled.");
+  const b = $("go");
+  b.disabled = true;
+  b.textContent = "Please wait…";
+  showErr("");
+  try {
+    const j = await api("/api/auth/google", "POST", { credential: res.credential });
+    token = j.token;
+    ls.set("tbl_token", token);
+    await enter(j.user);
+    closeAuth();
+    $("pw").value = "";
+    $("code").value = "";
+  } catch (err) {
+    showErr(err.message);
+  } finally {
+    b.disabled = false;
+    if (b.textContent === "Please wait…") b.textContent = COPY[mode].go;
+  }
+}
+
+window.addEventListener("load", renderGoogleBtn);
+
 function openAuth(m) {
   setMode(m);
   $("authm").hidden = false;
+  if (!renderGoogleBtn()) {
+    let tries = 0;
+    const t = setInterval(() => {
+      if (renderGoogleBtn() || ++tries > 25) clearInterval(t);
+    }, 200);
+  }
   setTimeout(() => (m === "signup" ? $("nm") : $("em")).focus(), 50);
 }
 
