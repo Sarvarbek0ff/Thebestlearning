@@ -1,4 +1,4 @@
-/* TheBestLearning – accounts, sessions and email codes (Resend) */
+/* TheBestLearning – accounts, sessions, email codes (Resend) & Google Sign-In */
 import { DAY, HttpError, clean, enc, hex, rand, same, sha } from "./util.js";
 
 async function hashPw(pw, salt) {
@@ -79,6 +79,7 @@ export async function register(env, b) {
   await issueCode(env, email, "verify");
   return { needVerify: true, email };
 }
+
 export async function verifyEmail(env, b) {
   const email = clean(b.email, 120).toLowerCase();
   if (!EMAIL.test(email)) throw new HttpError("That email does not look right.");
@@ -88,12 +89,13 @@ export async function verifyEmail(env, b) {
   await env.DB.prepare("UPDATE users SET verified = 1 WHERE id = ?1").bind(u.id).run();
   return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
 }
+
 export async function login(env, b) {
   const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
   if (!EMAIL.test(email) || !pw) throw new HttpError("Enter your email and password.");
   const u = await env.DB.prepare("SELECT id,name,email,salt,hash,verified FROM users WHERE email = ?1").bind(email).first();
   const bad = new HttpError("Wrong email or password.", 401);
-  if (!u) { await hashPw(pw, "x".repeat(32)); throw bad; }
+  if (!u || !u.salt || !u.hash) { await hashPw(pw, "x".repeat(32)); throw bad; }
   if (!same(await hashPw(pw, u.salt), u.hash)) throw bad;
   if (u.verified === 0) {
     await issueCode(env, email, "verify").catch(() => {});
@@ -102,6 +104,41 @@ export async function login(env, b) {
   await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
   return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
 }
+
+export async function googleAuth(env, b) {
+  const clientId = String(env.GOOGLE_CLIENT_ID || "").trim();
+  if (!clientId) throw new HttpError("Google Sign-In is not configured.", 500);
+  const credential = String(b.credential || "").trim();
+  if (!credential) throw new HttpError("Missing Google token.", 400);
+
+  const r = await fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential));
+  if (!r.ok) throw new HttpError("Google verification failed. Try again.", 401);
+  const data = await r.json();
+
+  const validIss = data.iss === "https://accounts.google.com" || data.iss === "accounts.google.com";
+  const verified = data.email_verified === true || data.email_verified === "true";
+  const email = clean(data.email, 120).toLowerCase();
+  if (data.aud !== clientId || !validIss || !verified || !EMAIL.test(email)) {
+    throw new HttpError("Invalid Google account token.", 401);
+  }
+
+  const name = clean(data.name || email.split("@")[0], 60) || "Learner";
+  let u = await env.DB.prepare("SELECT id,name,email,verified FROM users WHERE email = ?1").bind(email).first();
+  if (u) {
+    if (u.verified === 0 || !u.name) {
+      const nextName = u.name || name;
+      await env.DB.prepare("UPDATE users SET verified = 1, name = ?1 WHERE id = ?2").bind(nextName, u.id).run();
+      u.name = nextName;
+    }
+  } else {
+    u = await env.DB.prepare("INSERT INTO users(email,name,salt,hash,created,verified) VALUES(?1,?2,'','',?3,1) RETURNING id,name,email")
+      .bind(email, name, Date.now()).first();
+  }
+
+  await env.DB.prepare("DELETE FROM sessions WHERE expires < ?1").bind(Date.now()).run();
+  return { token: await newSession(env, u.id), user: { id: u.id, name: u.name, email: u.email } };
+}
+
 export async function sendCode(env, b, purpose) {
   const email = clean(b.email, 120).toLowerCase();
   if (!EMAIL.test(email)) throw new HttpError("That email does not look right.");
@@ -109,6 +146,7 @@ export async function sendCode(env, b, purpose) {
   if (u) await issueCode(env, email, purpose);
   return { ok: true };
 }
+
 export async function resetPassword(env, b) {
   const email = clean(b.email, 120).toLowerCase(), pw = String(b.password || "");
   if (!EMAIL.test(email)) throw new HttpError("That email does not look right.");
