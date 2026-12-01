@@ -1,6 +1,6 @@
 /* TheBestLearning – router: every request starts here */
 import { analysis } from "./analysis.js";
-import { authUser, login, register, resetPassword, sendCode, verifyEmail } from "./auth.js";
+import { authUser, googleAuth, login, register, resetPassword, sendCode, verifyEmail } from "./auth.js";
 import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, stats, todayInfo } from "./cards.js";
 import { cacheGet, cachePut, init } from "./db.js";
 import { isAdmin, vocabAi, vocabCard, vocabImport, vocabIndex } from "./dictionary.js";
@@ -26,6 +26,7 @@ export default {
 
       if (p === "/api/register" && m === "POST") return json(await register(env, body));
       if (p === "/api/login" && m === "POST") return json(await login(env, body));
+      if (p === "/api/auth/google" && m === "POST") return json(await googleAuth(env, body));
       if (p === "/api/verify" && m === "POST") return json(await verifyEmail(env, body));
       if (p === "/api/forgot" && m === "POST") return json(await sendCode(env, body, "reset"));
       if (p === "/api/reset" && m === "POST") return json(await resetPassword(env, body));
