@@ -1,11 +1,12 @@
 {
   "name": "thebestlearning",
-    "main": "src/worker.js",
+  "main": "src/worker.js",
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "compatibility_date": "2025-06-01",
-"vars": {
-  "EMAIL_FROM": "TheBestLearning <kod@thebestlearning.uz>"
-},
+  "vars": {
+    "EMAIL_FROM": "TheBestLearning <kod@thebestlearning.uz>",
+    "GOOGLE_CLIENT_ID": "1004702455188-sgcnf81va92cnrkanb3sudkf3umq51t8.apps.googleusercontent.com"
+  },
   "ai": { "binding": "AI" },
   "d1_databases": [
     {
