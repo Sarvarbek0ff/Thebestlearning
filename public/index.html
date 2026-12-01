@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="BestLearning">
 <title>TheBestLearning</title>
 <link rel="stylesheet" href="/style.css">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body class="land">
 
@@ -52,6 +53,10 @@
     </div>
     <p id="err" role="alert"></p>
     <button class="btn" id="go" type="submit">Log in</button>
+    <div id="gwrap">
+      <div style="display:flex;align-items:center;gap:12px;margin:12px 0;color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.1em"><i style="flex:1;height:1px;background:var(--line)"></i>or<i style="flex:1;height:1px;background:var(--line)"></i></div>
+      <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+    </div>
   </form>
 </div>
 
@@ -79,8 +84,7 @@
           <p>On YouTube open the video, tap “…more”, then “Show transcript”. Copy all the text, paste it here and press the button. You can also choose a .srt or .vtt file.</p>
           <textarea id="ptxt" placeholder="0:00&#10;Hello everyone…"></textarea>
           <div class="link" style="margin:0"><button class="btn" id="pgo">Use this transcript</button><label class="up2" style="margin:0;flex:none;padding:0 14px">📄 File<input id="pfile" type="file" accept=".srt,.vtt,.txt,text/*" hidden></label></div>
-          **Summary:**
-Why did it fail?<p id="preason"></p>
+          <p id="preason"></p>
         </div>
       </div>
       <div id="cont" hidden><h3>Continue watching</h3><div id="contl" class="cont"></div></div>
