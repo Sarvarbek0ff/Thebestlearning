@@ -1,5 +1,4 @@
 "use strict";
-
 const LEARN_AHEAD = 20 * 60000;
 const BTN = [["Again", "g1"], ["Hard", "g2"], ["Good", "g3"], ["Easy", "g4"]];
 let sess = null, rc = null, shown = false, answering = false;
@@ -8,67 +7,93 @@ async function startReview(deckId) {
   pauseP();
   if (!tdy || Date.now() >= tdy.start + 864e5) await refreshToday();
   const now = Date.now(), end = dayEnd(), t = tdy;
-  const scope = cards.filter((c) => (!deckId || c.deck === deckId) && !(c.buried > now));
-  const seen = new Set();
-  const one = (list) => list.filter((c) => { const k = c.nid || c.id; if (seen.has(k)) return false; seen.add(k); return true; });
-  const L = one(scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD).sort((a, b) => a.dir - b.dir || a.due - b.due));
-  const R = one(scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.dir - b.dir || a.due - b.due)).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
-  const N = one(scope.filter((c) => c.st === 0).sort((a, b) => a.dir - b.dir || a.created - b.created || a.id - b.id)).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
+  const scope = cards.filter((c) => !deckId || c.deck === deckId);
+  const L = scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD).sort((a, b) => a.dir - b.dir || a.due - b.due);
+  const R = scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.dir - b.dir || a.due - b.due).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
+  const N = scope.filter((c) => c.st === 0).sort((a, b) => a.dir - b.dir || a.created - b.created || a.id - b.id).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
   if (!L.length && !R.length && !N.length) return toast("Nothing to review right now.");
-  sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now() };
-  $("rvm").hidden = false; nextCard();
+  sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now(), lastNid: 0 };
+  $("rvm").hidden = false;
+  nextCard();
 }
+
 function pickCard() {
   const s = sess, now = Date.now();
-  const due = s.L.filter((c) => c.due <= now).sort((a, b) => a.due - b.due)[0];
-  return due || s.R[0] || s.N[0] || s.L.slice().sort((a, b) => a.due - b.due)[0] || null;
+  const diff = (list) => list.find((c) => (c.nid || c.id) !== s.lastNid) || list[0];
+  const due = s.L.filter((c) => c.due <= now).sort((a, b) => a.due - b.due);
+  if (due.length) return diff(due);
+  if (s.R.length) return diff(s.R);
+  if (s.N.length) return diff(s.N);
+  const ahead = s.L.slice().sort((a, b) => a.due - b.due);
+  return ahead.length ? diff(ahead) : null;
 }
-function nextCard() { rc = pickCard(); if (!rc) return finishReview(); shown = false; answering = false; drawReview(); }
+
+function nextCard() {
+  rc = pickCard();
+  if (!rc) return finishReview();
+  shown = false;
+  answering = false;
+  drawReview();
+}
+
 function drawReview() {
   const w = rc, s = sess, r = $("rv"), nx = w.nx || [], sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
   const k = w.st === 0 ? "n" : w.st === 2 ? "r" : "l";
   const cn = (c, n, t) => '<b class="c' + c + (k === c ? " cur" : "") + '" title="' + t + '">' + n + "</b>";
   r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + '</span><span class="cnt">' + cn("n", s.N.length, "New") + cn("l", s.L.length, "Learning") + cn("r", s.R.length, "To review") + "</span></div>"
     + '<div class="rw">' + esc(w.front) + (w.dir === 0 ? sp : "") + "</div>"
-    + (shown
-      ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "")
-        + '<div class="gr">' + BTN.map((b, i) => '<button class="' + b[1] + '" data-g="' + (i + 1) + '">' + b[0] + "<small>" + esc(nx[i] || "") + "</small></button>").join("") + "</div>"
-      : '<button class="btn" id="rvshow">Show answer</button>');
+    + (shown ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "") + '<div class="gr">' + BTN.map((b, i) => '<button class="' + b[1] + '" data-g="' + (i + 1) + '">' + b[0] + "<small>" + esc(nx[i] || "") + "</small></button>").join("") + "</div>" : '<button class="btn" id="rvshow">Show answer</button>');
 }
+
 async function answerCard(grade) {
-  const c = rc; if (!c || answering) return;
+  const c = rc;
+  if (!c || answering) return;
   answering = true;
   document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = true));
   try {
     const j = await api("/api/cards/" + c.id + "/review", "POST", { grade });
     Object.assign(c, j.card);
-    const buryId = c.dir === 0 ? c.id : c.nid;
     for (const a of [sess.L, sess.R, sess.N]) {
       for (let i = a.length - 1; i >= 0; i--) {
-        const o = a[i];
-        if (o.id === c.id || (o.id !== c.id && (o.nid === buryId || o.id === buryId))) a.splice(i, 1);
+        if (a[i].id === c.id) a.splice(i, 1);
       }
     }
     if ((c.st === 1 || c.st === 3) && c.due <= Date.now() + LEARN_AHEAD) sess.L.push(c);
-    sess.done++; if (j.today) setToday(j.today);
+    sess.lastNid = c.nid || c.id;
+    sess.done++;
+    if (j.today) setToday(j.today);
     nextCard();
-  } catch (err) { answering = false; document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = false)); toast(err.message); }
+  } catch (err) {
+    answering = false;
+    document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = false));
+    toast(err.message);
+  }
 }
+
 function finishReview() {
   const s = sess, t = tdy, now = Date.now(), mins = Math.max(1, Math.round((now - s.t0) / 60000));
   const later = cards.filter((c) => (!s.deck || c.deck === s.deck) && (c.st === 1 || c.st === 3) && c.due > now).sort((a, b) => a.due - b.due)[0];
   const wait = later ? Math.max(1, Math.round((later.due - now) / 60000)) : 0;
-  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">' + s.done + " card" + (s.done === 1 ? "" : "s") + " in " + mins + " min"
-    + (t && t.streak ? " · 🔥 " + t.streak + "-day streak" : "") + (wait ? "<br>Next card is due in " + (wait < 60 ? wait + " min" : Math.round(wait / 60) + " h") : "") + '</p><button class="btn" id="rvx2">Done</button></div>';
+  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">' + s.done + " card" + (s.done === 1 ? "" : "s") + " in " + mins + " min" + (t && t.streak ? " · 🔥 " + t.streak + "-day streak" : "") + (wait ? "<br>Next card is due in " + (wait < 60 ? wait + " min" : Math.round(wait / 60) + " h") : "") + '</p><button class="btn" id="rvx2">Done</button></div>';
 }
-function closeReview() { $("rvm").hidden = true; sess = null; rc = null; renderWords(); paintToday(); }
+
+function closeReview() {
+  $("rvm").hidden = true;
+  sess = null;
+  rc = null;
+  renderWords();
+  paintToday();
+}
+
 $("rv").addEventListener("click", (e) => {
   const t = e.target;
   if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
   if (t.closest("#rvsay")) return say(enOf(rc));
   if (t.closest("#rvshow")) { shown = true; return drawReview(); }
-  const g = t.closest("[data-g]"); if (g) answerCard(+g.dataset.g);
+  const g = t.closest("[data-g]");
+  if (g) answerCard(+g.dataset.g);
 });
+
 document.addEventListener("keydown", (e) => {
   if ($("rvm").hidden || !rc || !sess || e.target.matches("input,textarea")) return;
   const k = e.key, ok = k === " " || k === "Enter";
@@ -76,4 +101,5 @@ document.addEventListener("keydown", (e) => {
   else if (shown && /^[1-4]$/.test(k)) { e.preventDefault(); e.stopPropagation(); answerCard(+k); }
   else if (shown && ok) { e.preventDefault(); e.stopPropagation(); answerCard(3); }
 });
+
 $("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
