@@ -1,12 +1,12 @@
 /* TheBestLearning – router: every request starts here */
 import { analysis } from "./analysis.js";
 import { authUser, googleAuth, login, register, resetPassword, sendCode, verifyEmail } from "./auth.js";
-import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, stats, todayInfo } from "./cards.js";
+import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, saveNotesBulk, stats, todayInfo } from "./cards.js";
 import { cacheGet, cachePut, init } from "./db.js";
 import { isAdmin, vocabAi, vocabCard, vocabImport, vocabIndex } from "./dictionary.js";
 import { gemini } from "./gemini.js";
 import { pwaResponse } from "./pwa.js";
-import { PRAC_MAX, PRAC_REQ, answer, dayNum, dayStart } from "./srs.js";
+import { PRAC_MAX, PRAC_REQ, answer, dayNum } from "./srs.js";
 import { translateLines, translateQuick, translateWordDetails, translateWords } from "./translate.js";
 import { HttpError, clean, json, sha } from "./util.js";
 import { ytCaptions } from "./youtube.js";
@@ -99,6 +99,7 @@ export default {
         return json({ cards: results.map(outCard) });
       }
       if (p === "/api/cards" && m === "POST") return json(await saveNote(env, user.id, body));
+      if (p === "/api/cards/bulk" && m === "POST") return json(await saveNotesBulk(env, user.id, body));
 
       const cm = p.match(/^\/api\/cards\/(\d+)(?:\/(review))?$/);
       if (cm) {
@@ -129,12 +130,9 @@ export default {
           const w = await env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE id = ?1 AND user_id = ?2").bind(id, user.id).first();
           if (!w) throw new HttpError("Card not found.", 404);
           const now = Date.now(), n = answer(w, g, now, true);
-          const mainId = w.dir === 0 ? w.id : w.nid;
-          const until = dayStart(dayNum(now) + 1);
           await env.DB.batch([
-            env.DB.prepare("UPDATE cards SET state=?1, step=?2, reps=?3, ease=?4, ivl=?5, lapses=?6, due=?7, lastat=?8, reviewed=reviewed+1 WHERE id=?9 AND user_id=?10")
+            env.DB.prepare("UPDATE cards SET state=?1, step=?2, reps=?3, ease=?4, ivl=?5, lapses=?6, due=?7, lastat=?8, reviewed=reviewed+1, buried=0 WHERE id=?9 AND user_id=?10")
               .bind(n.state, n.step, n.reps, n.ease, n.ivl, n.lapses, n.due, now, id, user.id),
-            env.DB.prepare("UPDATE cards SET buried = ?1 WHERE user_id = ?2 AND id != ?3 AND (id = ?4 OR nid = ?4)").bind(until, user.id, id, mainId),
             env.DB.prepare("INSERT INTO revlog(user_id,card_id,ts,grade,state,ivl) VALUES(?1,?2,?3,?4,?5,?6)").bind(user.id, id, now, g, w.state, n.ivl),
             env.DB.prepare("INSERT INTO daily(user_id,day,ans,newc,revc) VALUES(?1,?2,1,?3,?4) ON CONFLICT(user_id,day) DO UPDATE SET ans = ans + 1, newc = newc + ?3, revc = revc + ?4")
               .bind(user.id, dayNum(now), w.state === 0 ? 1 : 0, w.state === 2 ? 1 : 0),
