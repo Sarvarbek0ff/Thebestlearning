@@ -5,9 +5,7 @@
    locally and instantly. A card's details come from the server when it is opened. A word that is not in the dictionary
    is made by AI on the spot (saved for everybody, limited per day). */
 const V = { items: [], list: [], byId: new Map(), lc: {}, cnt: {}, irr: {}, rnd: [], ver: "", ready: false, err: "", loadP: null,
-  mode: ls.get("tbl_vmode") === "cats" ? "cats" : "search", cat: null, catN: 120, q: "", open: null, rs: [], ai: null, busy: false, cache: new Map(),
-  picking: false, ask: null, btype: ls.get("tbl_type") === "rev" ? "rev" : "basic", deckPick: ls.get("tbl_deck") || "", deckName: "" };
-V.sel = new Set();
+  mode: ls.get("tbl_vmode") === "cats" ? "cats" : "search", cat: null, catN: 120, q: "", open: null, rs: [], ai: null, busy: false, cache: new Map() };
 const LV = [["A1", "Beginner", "#22c55e,#16a34a"], ["A2", "Elementary", "#14b8a6,#0d9488"], ["B1", "Intermediate", "#3b82f6,#2563eb"], ["B2", "Upper-Int.", "#6366f1,#4f46e5"], ["C1", "Advanced", "#8b5cf6,#7c3aed"], ["C2", "Mastery", "#ec4899,#db2777"]];
 const VG = [
   { t: "Collections", c: "vc2 star", it: [["core", "⭐", "Core words"]] },
@@ -94,30 +92,9 @@ function vocGroupsHTML() {
   return h || '<div class="vmsg"><p>No categories yet.</p></div>';
 }
 function vocListHTML() {
-  const all = V.list.filter((o) => o.cats.includes(" " + V.cat + " "));
-  const sh = all.slice(0, V.catN);
-  const left = all.filter((o) => !savedCard(o.w.toLowerCase())).length;
-  const picked = V.picking ? [...V.sel].filter((id) => { const o = V.byId.get(id); return o && !savedCard(o.w.toLowerCase()); }).length : 0;
-  const tools = V.picking
-    ? '<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn alt sm" id="vselx" type="button">Cancel</button><button class="btn sm" id="vaddsel" type="button"' + (picked ? "" : " disabled") + ">Add " + picked + "</button></div>"
-    : '<div style="display:flex;gap:8px;margin:0 0 12px"><button class="btn sm" id="vall" type="button"' + (left ? "" : " disabled") + ">Add all" + (left ? " (" + left + ")" : "") + '</button><button class="btn alt sm" id="vsel" type="button">Select</button></div>';
-  const row = (o) => {
-    if (!V.picking) return vrow(o);
-    const sv = !!savedCard(o.w.toLowerCase()), on = !sv && V.sel.has(o.id);
-    return '<button class="vrw" type="button" data-pick="' + o.id + '"' + (sv ? " disabled" : "") + (on ? ' style="outline:2px solid #3b6ef5"' : "") + '><span class="ck">' + (sv ? "✓" : on ? "☑" : "☐") + '</span><span class="rt"><b>' + esc(o.w) + "</b><small>" + esc(o.uz) + "</small></span></button>";
-  };
-  return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button><h2>' + esc(CATN[V.cat] || V.cat) + '</h2><span class="vtag">' + vwd(all.length) + "</span></div>"
-    + tools + '<div class="vrows">' + sh.map(row).join("") + "</div>" + (all.length > sh.length ? '<button class="btn alt" id="vmore" style="margin-top:12px">Show more</button>' : "");
-}
-function vocAskHTML() {
-  const n = V.ask.ids.length, sel = V.deckPick || "";
-  const opts = decks.map((d) => '<option value="' + d.id + '"' + (String(d.id) === String(sel) ? " selected" : "") + ">" + esc(d.name) + "</option>").join("");
-  const neu = !decks.length || sel === "__new";
-  return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button><h2>Add ' + n + "</h2></div>"
-    + '<label class="lb">Deck <select id="vdeck">' + opts + '<option value="__new"' + (neu ? " selected" : "") + ">＋ New deck…</option></select></label>"
-    + '<input id="vdecknew" maxlength="40" placeholder="New deck name" value="' + esc(V.deckName || CATN[V.cat] || "Vocabulary") + '"' + (neu ? "" : " hidden") + ">"
-    + '<div class="seg2" id="vtype" style="margin:12px 0"><button type="button" data-vt="basic"' + (V.btype !== "rev" ? ' class="on"' : "") + '>EN → UZ</button><button type="button" data-vt="rev"' + (V.btype === "rev" ? ' class="on"' : "") + ">EN ⇄ UZ</button></div>"
-    + '<p class="hint" id="vprog">Words already in My words are skipped.</p><button class="btn" id="vgo" type="button">Add</button>';
+  const t = V.cat, all = V.list.filter((o) => o.cats.includes(" " + t + " ")), sh = all.slice(0, V.catN);
+  return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button><h2>' + esc(CATN[t] || t) + '</h2><span class="vtag">' + vwd(all.length) + "</span></div>"
+    + '<div class="vrows">' + sh.map(vrow).join("") + "</div>" + (all.length > sh.length ? '<button class="btn alt" id="vmore" style="margin-top:12px">Show more</button>' : "");
 }
 function vocCardHTML() {
   const o = V.byId.get(V.open), c = V.cache.get(V.open), full = !!c;
@@ -142,7 +119,6 @@ function vocRender() {
   if (!V.list.length && !V.tried) h = '<div class="vmsg"><div class="vsp"></div><p>Loading the dictionary…</p></div>';
   else if (!V.list.length && V.err) h = '<div class="vmsg"><p>' + esc(V.err) + '</p><button class="btn sm" id="vretry">Try again</button></div>' + (V.q.trim() ? vocResultsHTML() : "");
   else if (V.open && V.byId.get(V.open)) h = vocCardHTML();
-  else if (V.ask) h = vocAskHTML();
   else if (V.mode === "cats") h = V.cat ? vocListHTML() : vocGroupsHTML();
   else h = V.q.trim() ? vocResultsHTML() : vocHomeHTML();
   r.innerHTML = h + '<div class="vspace"></div>';
@@ -184,8 +160,8 @@ function vocSavedPaint() {
   if (b && o) { const sv = savedCard((V.cache.get(V.open) || o).w.toLowerCase()); b.classList.toggle("done", !!sv); b.textContent = sv ? "✓ Saved" : "+ Save"; }
   else if ($("v-vocab").classList.contains("cur")) vocRender();
 }
-$("vsS").onclick = () => { V.mode = "search"; V.open = null; V.ask = null; V.picking = false; ls.set("tbl_vmode", "search"); vocRender(); window.scrollTo(0, 0); };
-$("vsC").onclick = () => { V.mode = "cats"; V.open = null; V.cat = null; V.ask = null; V.picking = false; V.sel.clear(); ls.set("tbl_vmode", "cats"); $("vq").blur(); vocRender(); window.scrollTo(0, 0); };
+$("vsS").onclick = () => { V.mode = "search"; V.open = null; ls.set("tbl_vmode", "search"); vocRender(); window.scrollTo(0, 0); };
+$("vsC").onclick = () => { V.mode = "cats"; V.open = null; V.cat = null; ls.set("tbl_vmode", "cats"); $("vq").blur(); vocRender(); window.scrollTo(0, 0); };
 $("vq").addEventListener("input", () => { V.q = $("vq").value; V.mode = "search"; V.open = null; V.ai = null; vocRender(); });
 $("vq").addEventListener("keydown", (e) => {
   if (e.key !== "Enter") return;
@@ -194,70 +170,14 @@ $("vq").addEventListener("keydown", (e) => {
   if (V.rs.length) vocOpenCard(V.rs[0].id); else if (vok(q)) vocAi(q);
 });
 $("vqx").onclick = () => { $("vq").value = ""; V.q = ""; V.ai = null; V.open = null; vocRender(); $("vq").focus(); };
-$("vbody").addEventListener("change", (e) => { if (e.target.id === "vdeck") { V.deckPick = e.target.value; const n = $("vdecknew"); if (n) n.hidden = e.target.value !== "__new"; } });
-$("vbody").addEventListener("input", (e) => { if (e.target.id === "vdecknew") V.deckName = e.target.value; });
-async function vocBulk() {
-  if (!V.ask || V.busy) return;
-  const type = V.btype === "rev" ? "rev" : "basic";
-  const pick = $("vdeck") ? $("vdeck").value : "__new";
-  const deckName = (($("vdecknew") && $("vdecknew").value) || V.deckName || CATN[V.cat] || "Vocabulary").trim();
-  const words = V.ask.ids.map((id) => V.byId.get(id)).filter((o) => o && !savedCard(o.w.toLowerCase()));
-  if (!words.length) { toast("These words are already in My words"); V.ask = null; V.picking = false; V.sel.clear(); return vocRender(); }
-  if (pick === "__new" && !deckName) return toast("Give the deck a name.");
-  V.busy = true; const btn = $("vgo"); if (btn) btn.disabled = true;
-  let added = 0, skipped = 0, deck = null;
-  try {
-    for (let i = 0; i < words.length; i += 40) {
-      if ($("vprog")) $("vprog").textContent = Math.min(i + 40, words.length) + " / " + words.length;
-      const items = words.slice(i, i + 40).map((o) => ({ front: o.w, back: o.uz }));
-      const body = { type, items };
-      if (deck) body.deck_id = deck.id;
-      else if (pick !== "__new") body.deck_id = +pick;
-      else body.deck_name = deckName;
-      const j = await api("/api/cards/bulk", "POST", body);
-      added += j.added || 0; skipped += j.skipped || 0;
-      if (j.deck) deck = j.deck;
-      if (j.stats) stats = j.stats;
-      if (j.today && typeof setToday === "function") setToday(j.today);
-    }
-    if (deck && !decks.some((d) => d.id === deck.id)) decks.push({ id: deck.id, name: deck.name, created: deck.created });
-    if (deck) ls.set("tbl_deck", String(deck.id));
-    ls.set("tbl_type", type);
-    const c = await api("/api/cards"); cards = c.cards;
-    if (typeof paintStats === "function") paintStats();
-    toast("Added " + added + (skipped ? " · skipped " + skipped : ""));
-    V.ask = null; V.picking = false; V.sel.clear();
-  } catch (e) { toast(e.message); }
-  finally { V.busy = false; vocRender(); }
-}
 $("vbody").addEventListener("click", (e) => {
   const t = e.target;
   let b;
   if ((b = t.closest(".say2"))) return say(b.dataset.w);
-  if ((b = t.closest("[data-pick]"))) {
-    const id = +b.dataset.pick, o = V.byId.get(id);
-    if (!o || savedCard(o.w.toLowerCase())) return;
-    if (V.sel.has(id)) V.sel.delete(id); else V.sel.add(id);
-    vocRender(); return;
-  }
   if ((b = t.closest("[data-id]"))) { $("vq").blur(); return vocOpenCard(+b.dataset.id); }
-  if ((b = t.closest("[data-cat]"))) { V.cat = b.dataset.cat; V.catN = 120; V.picking = false; V.ask = null; V.sel.clear(); vocRender(); return window.scrollTo(0, 0); }
+  if ((b = t.closest("[data-cat]"))) { V.cat = b.dataset.cat; V.catN = 120; vocRender(); return window.scrollTo(0, 0); }
   if ((b = t.closest("[data-syn]"))) return vocWord(b.dataset.syn);
-  if ((b = t.closest("[data-vt]"))) { V.btype = b.dataset.vt === "rev" ? "rev" : "basic"; if ($("vdeck")) V.deckPick = $( ("vdeck").value; if ( \)("vdecknew")) V.deckName = $("vdecknew").value; return vocRender(); }
-  if (t.closest("#vall")) {
-    const ids = V.list.filter((o) => o.cats.includes(" " + V.cat + " ") && !savedCard(o.w.toLowerCase())).map((o) => o.id);
-    if (!ids.length) return toast("Everything here is already in My words");
-    V.ask = { ids }; V.deckPick = ls.get("tbl_deck") || "__new"; V.deckName = CATN[V.cat] || "Vocabulary"; return vocRender();
-  }
-  if (t.closest("#vsel")) { V.picking = true; V.sel = new Set(); return vocRender(); }
-  if (t.closest("#vselx")) { V.picking = false; V.sel.clear(); return vocRender(); }
-  if (t.closest("#vaddsel")) {
-    const ids = [...V.sel].filter((id) => { const o = V.byId.get(id); return o && !savedCard(o.w.toLowerCase()); });
-    if (!ids.length) return;
-    V.ask = { ids }; V.deckPick = ls.get("tbl_deck") || "__new"; V.deckName = CATN[V.cat] || "Vocabulary"; return vocRender();
-  }
-  if (t.closest("#vgo")) return vocBulk();
-  if (t.closest("#vcb")) { if (V.ask) V.ask = null; else if (V.open) V.open = null; else { V.cat = null; V.picking = false; V.sel.clear(); } vocRender(); return window.scrollTo(0, 0); }
+  if (t.closest("#vcb")) { if (V.open) V.open = null; else V.cat = null; vocRender(); return window.scrollTo(0, 0); }
   if (t.closest("#vmore")) { V.catN += 120; return vocRender(); }
   if (t.closest("#vsv")) return vocSave();
   if (t.closest("#vai")) return vok(V.q.trim()) && vocAi(V.q.trim());
