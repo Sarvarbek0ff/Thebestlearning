@@ -1,401 +1,105 @@
 "use strict";
-/* ================= Vocabulary: search (English + Uzbek) and categories =================
-   The dictionary index (word, meaning, tags) is downloaded once and kept on the phone,
-   so every key press is searched locally and instantly. A card's details come from the
-   server when it is opened. A word that is not in the dictionary is made by AI on the
-   spot (saved for everybody, limited per day).
-*/
-let adm = false; // the admin can upload vocab.json (Profile)
-const V = {
-  items: [], list: [], byId: new Map(), lc: {}, cnt: {}, irr: {}, rnd: [], ver: "", ready: false, err: "", loadP: null,
-  mode: ls.get("tbl_vmode") === "cats" ? "cats" : "search", cat: null, catN: 120, q: "", open: null, rs: [], ai: null, busy: false, cache: new Map(),
-  sel: new Set()
-};
+const LEARN_AHEAD = 20 * 60000;
+const BTN = [["Again", "g1"], ["Hard", "g2"], ["Good", "g3"], ["Easy", "g4"]];
+let sess = null, rc = null, shown = false, answering = false;
 
-const LV = [
-  ["A1", "Beginner", "#22c55e,#16a34a"],
-  ["A2", "Elementary", "#14b8a6,#0d9488"],
-  ["B1", "Intermediate", "#3b82f6,#2563eb"],
-  ["B2", "Upper-Int.", "#6366f1,#4f46e5"],
-  ["C1", "Advanced", "#8b5cf6,#7c3aed"],
-  ["C2", "Mastery", "#ec4899,#db2777"]
-];
-
-const VG = [
-  { t: "Collections", c: "vc2 star", it: [["core", "⭐", "Core words"]] },
-  { t: "Parts of speech", c: "vc3", it: [["pos_noun", "🏷️", "Nouns"], ["pos_verb", "🏃", "Verbs"], ["pos_irr", "↔️", "Irregular verbs"], ["pos_adj", "🎨", "Adjectives"], ["pos_advprep", "⚡", "Adverbs & prepositions"], ["pos_other", "➕", "Other"]] },
-  { t: "Phrases & expressions", c: "vc2", it: [["phr_pv", "🔗", "Phrasal verbs"], ["phr_idm", "💬", "Idioms"], ["phr_col", "🧩", "Collocations"], ["phr_phr", "👋", "Everyday phrases"], ["phr_slang", "😎", "Slang & informal"], ["formal", "💼", "Formal words"]] },
-  { t: "Topics", c: "vc2", it: [["top_school", "🎒", "School & subjects"], ["top_tech", "💻", "Technology & internet"], ["top_home", "🏠", "Home & household"], ["top_clothes", "👗", "Clothes & fashion"], ["top_animals", "🐾", "Animals & nature"], ["top_food", "🍎", "Food & drinks"], ["top_body", "🩺", "Body & health"], ["top_family", "👨‍👩‍👧", "Family & people"], ["top_emotions", "😊", "Emotions & character"], ["top_jobs", "💼", "Jobs & business"], ["top_money", "🛍️", "Money & shopping"], ["top_travel", "✈️", "Travel & transport"], ["top_city", "🏙️", "City & places"], ["top_sport", "⚽", "Sport & entertainment"], ["top_weather", "🌦️", "Weather, space & ecology"]] },
-];
-
-const CATN = {};
-LV.forEach((x) => (CATN["lv_" + x[0].toLowerCase()] = "Level " + x[0] + " · " + x[1]));
-VG.forEach((g) => g.it.forEach((c) => (CATN[c[0]] = c[2])));
-
-const fold = (s) => String(s || "").toLowerCase().replace(/[ʻʼ‘’`´']/g, "").replace(/[—/,;.()!?]+/g, " ").replace(/\s+/g, " ").trim();
-const vrec = () => { try { return JSON.parse(ls.get("tbl_vrec") || "[]"); } catch (e) { return []; } };
-const vwd = (n) => n + (n === 1 ? " word" : " words");
-const vok = (q) => q.length >= 2 && /^[\p{L}][\p{L}'’‘ʻʼ-. ]*$/u.test(q);
-const catWordsAll = (t) => V.list.filter((o) => o.cats.includes(" " + t + " "));
-
-function vocBuild() {
-  V.byId = new Map(); V.lc = {}; V.cnt = {}; V.irr = {};
-  V.list = V.items.map((r) => {
-    const o = { id: r[0], w: r[1], pos: r[2], lvl: r[3], uz: r[4], cats: " " + r[5] + " ", forms: r[6], ai: !!r[7], wk: fold(r[1]), ek: fold(r[1] + " " + r[6]), uk: fold(r[4]), li: LV.findIndex((x) => x[0] === r[3]) };
-    V.byId.set(o.id, o);
-    for (const t of r[5].split(" ")) if (t) V.cnt[t] = (V.cnt[t] || 0) + 1;
-    if (!V.lc[o.wk] || (V.lc[o.wk].pos === "irregular verb" && o.pos !== "irregular verb")) V.lc[o.wk] = o;
-    if (o.pos === "irregular verb" && o.forms) V.irr[o.w.toLowerCase()] = o.forms.split(/[—/]/).map((x) => x.trim().toLowerCase()).filter(Boolean);
-    return o;
-  });
-  vocShuffle();
+async function startReview(deckId) {
+  pauseP();
+  if (!tdy || Date.now() >= tdy.start + 864e5) await refreshToday();
+  const now = Date.now(), end = dayEnd(), t = tdy;
+  const scope = cards.filter((c) => !deckId || c.deck === deckId);
+  const L = scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD).sort((a, b) => a.dir - b.dir || a.due - b.due);
+  const R = scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.dir - b.dir || a.due - b.due).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
+  const N = scope.filter((c) => c.st === 0).sort((a, b) => a.dir - b.dir || a.created - b.created || a.id - b.id).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
+  if (!L.length && !R.length && !N.length) return toast("Nothing to review right now.");
+  sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now(), lastNid: 0 };
+  $("rvm").hidden = false;
+  nextCard();
 }
 
-function vocShuffle() {
-  V.rnd = shuffle(V.list.filter((o) => o.li >= 0 && o.li <= 2 && !o.ai)).slice(0, 8).map((o) => o.id);
+function pickCard() {
+  const s = sess, now = Date.now();
+  const diff = (list) => list.find((c) => (c.nid || c.id) !== s.lastNid) || list[0];
+  const due = s.L.filter((c) => c.due <= now).sort((a, b) => a.due - b.due);
+  if (due.length) return diff(due);
+  if (s.R.length) return diff(s.R);
+  if (s.N.length) return diff(s.N);
+  const ahead = s.L.slice().sort((a, b) => a.due - b.due);
+  return ahead.length ? diff(ahead) : null;
 }
 
-function vocLoad(force) {
-  if (V.loadP) return V.loadP;
-  if (!V.list.length) {
-    try {
-      const c = JSON.parse(ls.get("tbl_vidx") || "null");
-      if (c && Array.isArray(c.items) && c.items.length) { V.items = c.items; V.ver = c.v || ""; vocBuild(); }
-    } catch (e) {}
-  }
-  V.loadP = api("/api/vocab/index" + (V.ver && !force ? "?v=" + encodeURIComponent(V.ver) : ""))
-    .then((j) => {
-      if (!j.same) { V.items = j.items; V.ver = j.v; vocBuild(); ls.set("tbl_vidx", JSON.stringify({ v: j.v, items: j.items })); }
-      V.err = ""; V.ready = true;
-    })
-    .catch((e) => { V.err = (e && e.message) || "No connection"; })
-    .finally(() => { V.loadP = null; V.tried = true; vocRender(); vadPaint(); });
-  return V.loadP;
+function nextCard() {
+  rc = pickCard();
+  if (!rc) return finishReview();
+  shown = false;
+  answering = false;
+  drawReview();
 }
 
-function vocFind(q0) {
-  const q = fold(q0);
-  if (!q) return [];
-  const out = [];
-  for (const o of V.list) {
-    let s = 99;
-    if (o.wk === q) s = 0;
-    else if (o.wk.startsWith(q)) s = 1;
-    else if (o.ek.startsWith(q) || (" " + o.ek).includes(" " + q)) s = 2;
-    else if (o.uk === q) s = 3;
-    else if (o.uk.startsWith(q) || (" " + o.uk).includes(" " + q)) s = 4;
-    else if (o.wk.includes(q)) s = 5;
-    else if (o.uk.includes(q)) s = 6;
-    if (s < 99) out.push([s * 1000 + Math.min(o.wk.length, 40) * 10 + (o.li < 0 ? 5 : o.li), o]);
-  }
-  out.sort((a, b) => a[0] - b[0]);
-  return out.slice(0, 60).map((x) => x[1]);
+function drawReview() {
+  const w = rc, s = sess, r = $("rv"), nx = w.nx || [], sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
+  const k = w.st === 0 ? "n" : w.st === 2 ? "r" : "l";
+  const cn = (c, n, t) => '<b class="c' + c + (k === c ? " cur" : "") + '" title="' + t + '">' + n + "</b>";
+  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + '</span><span class="cnt">' + cn("n", s.N.length, "New") + cn("l", s.L.length, "Learning") + cn("r", s.R.length, "To review") + "</span></div>"
+    + '<div class="rw">' + esc(w.front) + (w.dir === 0 ? sp : "") + "</div>"
+    + (shown ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "") + '<div class="gr">' + BTN.map((b, i) => '<button class="' + b[1] + '" data-g="' + (i + 1) + '">' + b[0] + "<small>" + esc(nx[i] || "") + "</small></button>").join("") + "</div>" : '<button class="btn" id="rvshow">Show answer</button>');
 }
 
-const vrow = (o, selectable = false) => {
-  const sv = savedCard(o.w.toLowerCase());
-  const sl = selectable && V.sel.has(o.id);
-  return '<button class="vrw' + (sl ? " sel" : "") + '" data-id="' + o.id + '">'
-    + (selectable ? '<span class="vchk' + (sl ? " on" : "") + '" data-chk="' + o.id + '" role="checkbox" aria-checked="' + sl + '">' + (sl ? "✓" : "") + "</span>" : "")
-    + '<span class="rt"><b>' + esc(o.w) + "</b><small>" + (o.forms ? esc(o.forms) + " · " : "") + esc(o.uz) + "</small></span>"
-    + (sv ? '<span class="ck">✓</span>' : "")
-    + '<span class="vtag">' + esc(o.pos) + "</span>"
-    + (o.lvl ? '<span class="vtag g">' + o.lvl + "</span>" : "")
-    + "</button>";
-};
-
-function vocHomeHTML() {
-  const rec = vrec().map((id) => V.byId.get(id)).filter(Boolean).slice(0, 8);
-  let h = "";
-  if (!V.list.length) h += '<div class="vmsg"><p>The dictionary is empty for now.' + (adm ? " Upload vocab.json in Profile → Vocabulary admin." : "") + "</p><p>You can still search: new words are made by AI.</p></div>";
-  if (rec.length) h += '<div class="vh4">Recent</div><div class="vchips">' + rec.map((o) => '<button data-id="' + o.id + '">' + esc(o.w) + "</button>").join("") + "</div>";
-  const ex = V.rnd.map((id) => V.byId.get(id)).filter(Boolean);
-  if (ex.length) h += '<div class="vh4">Explore<button id="vshuf">🔀 Shuffle</button></div><div class="vrows">' + ex.map((o) => vrow(o, false)).join("") + "</div>";
-  return h + '<p class="hint" style="margin-top:16px;text-align:center">Search in English or Uzbek: <b>apple</b>, <b>olma</b>, <b>give up</b>, <b>went</b></p>';
-}
-
-function vocResultsHTML() {
-  const q = V.q.trim(), rs = (V.rs = vocFind(q)), can = vok(q);
-  let h = rs.length ? '<div class="vrows">' + rs.map((o) => vrow(o, false)).join("") + "</div>" : "";
-  if (V.ai) return (V.ai.err ? '<div class="vmsg"><p>' + esc(V.ai.err) + "</p></div>" : '<div class="vmsg"><div class="vsp"></div><p>Making a card for “' + esc(V.ai.q) + "”…</p></div>") + h;
-  if (!rs.length) return '<div class="vmsg"><p>No match for “' + esc(q) + "”</p>" + (can ? '<button class="btn" id="vai">✨ Make a card with AI</button><p class="hint" style="margin-top:10px">AI-made cards are saved for everyone. Up to 20 a day.</p>' : "") + "</div>";
-  if (can && q.length >= 3 && rs[0].wk !== fold(q)) h += '<button class="btn alt vaib" id="vai">✨ Make “' + esc(q) + "” with AI</button>";
-  return h;
-}
-
-function vocGroupsHTML() {
-  const n = (t) => V.cnt[t] || 0;
-  let h = "";
-  const lv = LV.filter((x) => n("lv_" + x[0].toLowerCase()));
-  if (lv.length) h += '<div class="vh4">Levels (CEFR)</div><div class="vlv">' + lv.map((x) => '<button data-cat="lv_' + x[0].toLowerCase() + '" style="background:linear-gradient(135deg,' + x[2] + ')"><b>' + x[0] + "</b><small>" + x[1] + "</small><i>" + vwd(n("lv_" + x[0].toLowerCase())) + "</i></button>").join("") + "</div>";
-  for (const g of VG) {
-    const its = g.it.filter((c) => n(c[0]));
-    if (!its.length) continue;
-    h += '<div class="vh4">' + g.t + '</div><div class="' + g.c + '">' + its.map((c) => '<button data-cat="' + c[0] + '"><em>' + c[1] + "</em><span>" + esc(c[2]) + "<small>" + vwd(n(c[0])) + "</small></span></button>").join("") + "</div>";
-  }
-  return h || '<div class="vmsg"><p>No categories yet.</p></div>';
-}
-
-function vocListHTML() {
-  const t = V.cat, all = catWordsAll(t), sh = all.slice(0, V.catN);
-  const allSel = all.length > 0 && all.every((o) => V.sel.has(o.id));
-  const cnt = V.sel.size;
-  return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button><h2>' + esc(CATN[t] || t) + '</h2><span class="vtag">' + vwd(all.length) + "</span></div>"
-    + (all.length ? '<div class="vbar"><button class="vbsel" id="vselall">' + (allSel ? "☑ Deselect all" : "☐ Select all (" + all.length + ")") + '</button><button class="btn sm vbadd" id="vbulk">' + (cnt ? "+ Add " + vwd(cnt) : "+ Add all (" + all.length + ")") + "</button></div>" : "")
-    + '<div class="vrows">' + sh.map((o) => vrow(o, true)).join("") + "</div>"
-    + (all.length > sh.length ? '<button class="btn alt" id="vmore" style="margin-top:12px">Show more</button>' : "");
-}
-
-function vocCardHTML() {
-  const o = V.byId.get(V.open), c = V.cache.get(V.open), full = !!c;
-  const d = c || { w: o.w, pos: o.pos, lvl: o.lvl, uz: o.uz, forms: o.forms, ipa: "", df: "", ex: "", exu: "", syn: [], note: "", reg: "", ai: o.ai };
-  const sv = savedCard(d.w.toLowerCase());
-  const fm = d.forms ? d.forms.split("—").map((x, i) => '<b>V' + (i + 2) + "</b> " + esc(x.trim().replace(/\//g, " / "))).join(" ") : "";
-  return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button></div>'
-    + '<article class="vwc"><div class="vt"><h2>' + esc(d.w) + '</h2><button class="say2" data-w="' + esc(d.w) + '" aria-label="Pronounce">🔊</button><button class="vsv' + (sv ? " done" : "") + '" id="vsv">' + (sv ? "✓ Saved" : "+ Save") + "</button></div>"
-    + '<div class="vm">' + (d.ipa ? '<span class="vipa">' + esc(d.ipa) + "</span>" : "") + '<span class="vtag">' + esc(d.pos) + "</span>" + (d.lvl ? '<span class="vtag g">' + d.lvl + "</span>" : "") + (d.reg ? '<span class="vtag">' + esc(d.reg) + "</span>" : "") + (d.ai ? '<span class="vtag ai">✨ AI</span>' : "") + "</div>"
-    + (fm ? '<div class="vforms">' + fm + "</div>" : "")
-    + '<div class="vu">' + esc(d.uz) + "</div>"
-    + (full ? (d.df ? '<div class="vd">' + esc(d.df) + "</div>" : "") + (d.ex ? '<div class="vex"><button class="say2" data-w="' + esc(d.ex) + '" aria-label="Pronounce the sentence">🔊</button><div>' + esc(d.ex) + (d.exu ? "<small>" + esc(d.exu) + "</small>" : "") + "</div></div>" : "") + (d.syn.length ? '<div class="vh4" style="margin-top:14px">Synonyms</div><div class="vsyn">' + d.syn.map((s) => '<button data-syn="' + esc(s) + '">' + esc(s) + "</button>").join("") + "</div>" : "") + (d.note ? '<div class="vnote">💡 ' + esc(d.note) + "</div>" : "") : '<div class="vsk"></div><div class="vsk s2"></div>')
-    + "</article>" + (d.ai ? '<p class="hint">This card was made by AI. It may have small mistakes.</p>' : "");
-}
-
-function vocRender() {
-  const r = $("vbody");
-  if (!r) return;
-  $("vsS").classList.toggle("on", V.mode === "search");
-  $("vsC").classList.toggle("on", V.mode === "cats");
-  $("vqx").hidden = !V.q;
-  let h;
-  if (!V.list.length && !V.tried) h = '<div class="vmsg"><div class="vsp"></div><p>Loading the dictionary…</p></div>';
-  else if (!V.list.length && V.err) h = '<div class="vmsg"><p>' + esc(V.err) + '</p><button class="btn sm" id="vretry">Try again</button></div>' + (V.q.trim() ? vocResultsHTML() : "");
-  else if (V.open && V.byId.get(V.open)) h = vocCardHTML();
-  else if (V.mode === "cats") h = V.cat ? vocListHTML() : vocGroupsHTML();
-  else h = V.q.trim() ? vocResultsHTML() : vocHomeHTML();
-  r.innerHTML = h + '<div class="vspace"></div>';
-}
-
-function vocOpen() { vocRender(); vocLoad(); }
-
-function vocOpenCard(id) {
-  if (!V.byId.has(id)) return;
-  V.open = id;
-  const a = vrec().filter((x) => x !== id);
-  a.unshift(id);
-  ls.set("tbl_vrec", JSON.stringify(a.slice(0, 10)));
-  vocRender();
-  window.scrollTo(0, 0);
-  if (!V.cache.has(id)) api("/api/vocab/" + id).then((j) => { V.cache.set(id, j.card); if (V.open === id) vocRender(); }).catch((e) => toast(e.message));
-}
-
-function vocWord(s) {
-  const o = V.lc[fold(s)];
-  if (o) return vocOpenCard(o.id);
-  V.q = s; V.mode = "search"; V.open = null;
-  $("vq").value = s;
-  vocAi(s);
-}
-
-async function vocAi(q) {
-  if (V.busy) return;
-  V.busy = true; V.ai = { q }; V.open = null; vocRender();
+async function answerCard(grade) {
+  const c = rc;
+  if (!c || answering) return;
+  answering = true;
+  document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = true));
   try {
-    const j = await api("/api/vocab/ai", "POST", { q }), c = j.card;
-    V.cache.set(c.id, c);
-    if (!V.byId.has(c.id)) { V.items.push([c.id, c.w, c.pos, c.lvl, c.uz, c.cats, c.forms || "", c.ai ? 1 : 0]); vocBuild(); }
-    V.ai = null; V.busy = false; vocOpenCard(c.id);
-  } catch (e) { V.ai = { q, err: e.message }; V.busy = false; vocRender(); }
-}
-
-function vocSave() {
-  const id = V.open, o = V.byId.get(id);
-  if (!o) return;
-  const c = V.cache.get(id) || { w: o.w, uz: o.uz, ex: "" };
-  if (savedCard(c.w.toLowerCase())) return toast("Already in My words");
-  closeTip(); addCtx = null; addShow("vocab");
-  document.body.appendChild($("addm"));
-  setType(ls.get("tbl_type"));
-  fillDecks(+ls.get("tbl_deck") || 0);
-  $("addDeckNew").value = decks.length ? "" : "Vocabulary";
-  $("addFront").value = c.w;
-  $("addBack").value = c.uz;
-  $("addSent").value = c.ex || "";
-  $("addBack").placeholder = "";
-  $("addm").hidden = false;
-}
-
-function vocSavedPaint() {
-  const b = $("vsv"), o = V.open && V.byId.get(V.open);
-  if (b && o) {
-    const sv = savedCard((V.cache.get(V.open) || o).w.toLowerCase());
-    b.classList.toggle("done", !!sv);
-    b.textContent = sv ? "✓ Saved" : "+ Save";
-  } else if ($("v-vocab").classList.contains("cur")) vocRender();
-}
-
-function openBulkModal() {
-  const all = V.cat ? catWordsAll(V.cat) : [];
-  const chosen = V.sel.size ? all.filter((o) => V.sel.has(o.id)) : all;
-  if (!chosen.length) return toast("No words in this category.");
-
-  let m = $("vbulkm");
-  if (!m) {
-    m = document.createElement("div");
-    m.id = "vbulkm";
-    m.className = "modal";
-    m.hidden = true;
-    m.innerHTML = '<div class="card">'
-      + '<div class="ah"><button id="vbx" aria-label="Close">×</button><span id="vbt">Add to My words</span><button id="vbok" aria-label="Save">✓</button></div>'
-      + '<div class="ab">'
-      + '<p class="ctx" id="vbsub"></p>'
-      + '<label class="lb">Deck<select id="vbDeck"></select></label>'
-      + '<label class="lb">Or new deck name<input id="vbDeckNew" type="text" maxlength="40" placeholder="Leave empty to use selected deck"></label>'
-      + '<label class="lb">Card type<select id="vbType"><option value="basic">EN → UZ (1 card per word)</option><option value="rev">EN ⇄ UZ (2 cards: both directions)</option></select></label>'
-      + '<p id="vberr"></p>'
-      + '<button class="btn" id="vbsave">Save to My words</button>'
-      + '</div></div>';
-    document.body.appendChild(m);
-    m.addEventListener("mousedown", (e) => { if (e.target === m) m.hidden = true; });
-    $("vbx").onclick = () => (m.hidden = true);
-    const submitBulk = async () => {
-      const btn = $("vbsave"), okBtn = $("vbok"), err = $("vberr");
-      err.textContent = "";
-      const dName = $("vbDeckNew").value.trim();
-      const dId = +$("vbDeck").value || 0;
-      const type = $("vbType").value === "rev" ? "rev" : "basic";
-      if (!dName && !dId) { err.textContent = "Choose or enter a deck name."; return; }
-      btn.disabled = true; okBtn.disabled = true; btn.textContent = "Saving…";
-      try {
-        ls.set("tbl_type", type);
-        const items = chosen.map((o) => {
-          const cached = V.cache.get(o.id);
-          return { front: o.w, back: o.uz, sentence: (cached && cached.ex) || "" };
-        });
-        const j = await api("/api/cards/bulk", "POST", { deck_id: dId, deck_name: dName, type, items });
-        const [dRes, cRes] = await Promise.all([api("/api/decks"), api("/api/cards")]);
-        decks = dRes.decks; cards = cRes.cards;
-        if (j.deck && j.deck.id) ls.set("tbl_deck", String(j.deck.id));
-        if (j.stats) stats = j.stats;
-        if (j.today) setToday(j.today);
-        paintStats();
-        markSaved();
-        V.sel.clear();
-        m.hidden = true;
-        vocRender();
-        toast((j.added ? "Added " + vwd(j.added) : "Updated " + vwd(j.total)) + " in “" + (j.deck ? j.deck.name : dName) + "” ✓");
-      } catch (e) {
-        err.textContent = e.message || "Failed to save words.";
-      } finally {
-        btn.disabled = false; okBtn.disabled = false; btn.textContent = "Save to My words";
+    const j = await api("/api/cards/" + c.id + "/review", "POST", { grade });
+    Object.assign(c, j.card);
+    for (const a of [sess.L, sess.R, sess.N]) {
+      for (let i = a.length - 1; i >= 0; i--) {
+        if (a[i].id === c.id) a.splice(i, 1);
       }
-    };
-    $("vbok").onclick = submitBulk;
-    $("vbsave").onclick = submitBulk;
-  }
-
-  const catTitle = CATN[V.cat] || "Vocabulary";
-  const matchingDeck = decks.find((d) => d.name.toLowerCase() === catTitle.toLowerCase());
-  const savedDeckId = +ls.get("tbl_deck") || 0;
-  $("vbDeck").innerHTML = (decks.length
-    ? decks.map((d) => '<option value="' + d.id + '">' + esc(d.name) + "</option>").join("")
-    : '<option value="0">+ Create new deck below</option>');
-  if (matchingDeck) {
-    $("vbDeck").value = String(matchingDeck.id);
-    $("vbDeckNew").value = "";
-  } else if (decks.length && savedDeckId && decks.some((d) => d.id === savedDeckId)) {
-    $("vbDeck").value = String(savedDeckId);
-    $("vbDeckNew").value = "";
-  } else {
-    $("vbDeckNew").value = catTitle;
-  }
-  $("vbType").value = ls.get("tbl_type") === "rev" ? "rev" : "basic";
-  $("vbt").textContent = "Add " + vwd(chosen.length);
-  $("vbsub").textContent = "Selected " + vwd(chosen.length) + " from “" + catTitle + "”.";
-  $("vberr").textContent = "";
-  document.body.appendChild(m);
-  m.hidden = false;
-}
-
-$("vsS").onclick = () => { V.mode = "search"; V.open = null; ls.set("tbl_vmode", "search"); vocRender(); window.scrollTo(0, 0); };
-$("vsC").onclick = () => { V.mode = "cats"; V.open = null; V.cat = null; V.sel.clear(); ls.set("tbl_vmode", "cats"); $("vq").blur(); vocRender(); window.scrollTo(0, 0); };
-
-$("vq").addEventListener("input", () => { V.q = $("vq").value; V.mode = "search"; V.open = null; V.ai = null; vocRender(); });
-$("vq").addEventListener("keydown", (e) => {
-  if (e.key !== "Enter") return;
-  e.preventDefault();
-  const q = V.q.trim();
-  if (!q) return;
-  $("vq").blur();
-  if (V.rs.length) vocOpenCard(V.rs[0].id);
-  else if (vok(q)) vocAi(q);
-});
-$("vqx").onclick = () => { $("vq").value = ""; V.q = ""; V.ai = null; V.open = null; vocRender(); $("vq").focus(); };
-
-$("vbody").addEventListener("click", (e) => {
-  const t = e.target;
-  let b;
-  if ((b = t.closest("[data-chk]"))) {
-    e.stopPropagation();
-    const id = +b.dataset.chk;
-    if (V.sel.has(id)) V.sel.delete(id);
-    else V.sel.add(id);
-    return vocRender();
-  }
-  if (t.closest("#vselall")) {
-    const all = catWordsAll(V.cat);
-    const allSel = all.length > 0 && all.every((o) => V.sel.has(o.id));
-    V.sel.clear();
-    if (!allSel) all.forEach((o) => V.sel.add(o.id));
-    return vocRender();
-  }
-  if (t.closest("#vbulk")) return openBulkModal();
-  if ((b = t.closest(".say2"))) return say(b.dataset.w);
-  if ((b = t.closest("[data-id]"))) { $("vq").blur(); return vocOpenCard(+b.dataset.id); }
-  if ((b = t.closest("[data-cat]"))) { V.cat = b.dataset.cat; V.catN = 120; V.sel.clear(); vocRender(); return window.scrollTo(0, 0); }
-  if ((b = t.closest("[data-syn]"))) return vocWord(b.dataset.syn);
-  if (t.closest("#vcb")) { if (V.open) V.open = null; else { V.cat = null; V.sel.clear(); } vocRender(); return window.scrollTo(0, 0); }
-  if (t.closest("#vmore")) { V.catN += 120; return vocRender(); }
-  if (t.closest("#vsv")) return vocSave();
-  if (t.closest("#vai")) return vok(V.q.trim()) && vocAi(V.q.trim());
-  if (t.closest("#vshuf")) { vocShuffle(); return vocRender(); }
-  if (t.closest("#vretry")) { V.err = ""; V.tried = false; vocRender(); return vocLoad(true); }
-});
-
-const vv = window.visualViewport;
-function kbd() {
-  if (!vv) return;
-  const k = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop));
-  document.documentElement.style.setProperty("--kb", k + "px");
-  $("v-vocab").classList.toggle("kb", k > 120);
-}
-if (vv) { vv.addEventListener("resize", kbd); vv.addEventListener("scroll", kbd); }
-
-/* admin: upload vocab.json */
-function vadPaint() {
-  $("vadm").hidden = !adm;
-  if (!adm) return;
-  const ai = V.list.filter((o) => o.ai).length;
-  $("vadt").textContent = V.list.length ? "In the dictionary now: " + vwd(V.list.length) + (ai ? " (" + ai + " made by AI)" : "") + "." : "The dictionary is empty. Upload vocab.json.";
-}
-$("vadb").onclick = () => $("vadf").click();
-$("vadf").onchange = async () => {
-  const f = $("vadf").files[0];
-  $("vadf").value = "";
-  if (!f) return;
-  const st = (t) => ($("vadp").textContent = t);
-  try {
-    const arr = JSON.parse(await f.text());
-    if (!Array.isArray(arr) || !arr.length || !arr[0].w || !arr[0].uz) throw new Error("This is not a vocab.json file.");
-    $("vadb").disabled = true;
-    let saved = 0, skipped = 0, total = 0;
-    for (let i = 0; i < arr.length; i += 150) {
-      st("Uploading " + Math.min(i + 150, arr.length) + " / " + arr.length + "…");
-      const r = await api("/api/vocab/import", "POST", { entries: arr.slice(i, i + 150) });
-      saved += r.saved; skipped += r.skipped; total = r.total;
     }
-    ls.del("tbl_vidx"); V.ver = "";
-    await vocLoad(true); vadPaint();
-    st("Done ✓ " + saved + " added or updated" + (skipped ? ", " + skipped + " skipped (w, pos or uz is missing)" : "") + ". Total in the dictionary: " + total + ".");
-  } catch (e) { st(e.message); }
-  finally { $("vadb").disabled = false; }
-};
+    if ((c.st === 1 || c.st === 3) && c.due <= Date.now() + LEARN_AHEAD) sess.L.push(c);
+    sess.lastNid = c.nid || c.id;
+    sess.done++;
+    if (j.today) setToday(j.today);
+    nextCard();
+  } catch (err) {
+    answering = false;
+    document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = false));
+    toast(err.message);
+  }
+}
+
+function finishReview() {
+  const s = sess, t = tdy, now = Date.now(), mins = Math.max(1, Math.round((now - s.t0) / 60000));
+  const later = cards.filter((c) => (!s.deck || c.deck === s.deck) && (c.st === 1 || c.st === 3) && c.due > now).sort((a, b) => a.due - b.due)[0];
+  const wait = later ? Math.max(1, Math.round((later.due - now) / 60000)) : 0;
+  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">' + s.done + " card" + (s.done === 1 ? "" : "s") + " in " + mins + " min" + (t && t.streak ? " · 🔥 " + t.streak + "-day streak" : "") + (wait ? "<br>Next card is due in " + (wait < 60 ? wait + " min" : Math.round(wait / 60) + " h") : "") + '</p><button class="btn" id="rvx2">Done</button></div>';
+}
+
+function closeReview() {
+  $("rvm").hidden = true;
+  sess = null;
+  rc = null;
+  renderWords();
+  paintToday();
+}
+
+$("rv").addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
+  if (t.closest("#rvsay")) return say(enOf(rc));
+  if (t.closest("#rvshow")) { shown = true; return drawReview(); }
+  const g = t.closest("[data-g]");
+  if (g) answerCard(+g.dataset.g);
+});
+
+document.addEventListener("keydown", (e) => {
+  if ($("rvm").hidden || !rc || !sess || e.target.matches("input,textarea")) return;
+  const k = e.key, ok = k === " " || k === "Enter";
+  if (!shown && ok) { e.preventDefault(); e.stopPropagation(); shown = true; drawReview(); }
+  else if (shown && /^[1-4]$/.test(k)) { e.preventDefault(); e.stopPropagation(); answerCard(+k); }
+  else if (shown && ok) { e.preventDefault(); e.stopPropagation(); answerCard(3); }
+});
+
+$("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
