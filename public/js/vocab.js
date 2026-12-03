@@ -243,7 +243,7 @@ $("vbody").addEventListener("click", (e) => {
   if ((b = t.closest("[data-id]"))) { $("vq").blur(); return vocOpenCard(+b.dataset.id); }
   if ((b = t.closest("[data-cat]"))) { V.cat = b.dataset.cat; V.catN = 120; V.picking = false; V.ask = null; V.sel.clear(); vocRender(); return window.scrollTo(0, 0); }
   if ((b = t.closest("[data-syn]"))) return vocWord(b.dataset.syn);
-  if ((b = t.closest("[data-vt]"))) { V.btype = b.dataset.vt === "rev" ? "rev" : "basic"; if ($("vdeck")) V.deckPick = \( ("vdeck").value; if ( \)("vdecknew")) V.deckName = $("vdecknew").value; return vocRender(); }
+  if ((b = t.closest("[data-vt]"))) { V.btype = b.dataset.vt === "rev" ? "rev" : "basic"; if ($("vdeck")) V.deckPick = $( ("vdeck").value; if ( \)("vdecknew")) V.deckName = $("vdecknew").value; return vocRender(); }
   if (t.closest("#vall")) {
     const ids = V.list.filter((o) => o.cats.includes(" " + V.cat + " ") && !savedCard(o.w.toLowerCase())).map((o) => o.id);
     if (!ids.length) return toast("Everything here is already in My words");
