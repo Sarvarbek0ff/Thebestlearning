@@ -28,45 +28,62 @@ const ls = {
   },
 };
 
-let toastT = null;
-function toast(msg, ms = 2600) {
+let token = ls.get("tbl_token"),
+  me = null,
+  stats = { words: 0, videos: 0 },
+  decks = [],
+  cards = [];
+let segs = [],
+  ai = -1,
+  aj = -1,
+  kind = "file",
+  yt = null,
+  cur = null,
+  tipS = null,
+  job = null,
+  nowEl = null,
+  io = null;
+const player = $("player"),
+  trc = {},
+  fcache = {};
+let tdy = null;
+let recent = [];
+
+async function api(path, method, body) {
+  const h = {};
+  if (body) h["Content-Type"] = "application/json";
+  if (token) h.Authorization = "Bearer " + token;
+  let r;
+  try {
+    r = await fetch(path, {
+      method: method || "GET",
+      headers: h,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (e) {
+    throw new Error("No internet connection.");
+  }
+  let j = null;
+  try {
+    j = await r.json();
+  } catch (e) {}
+  if (!r.ok) {
+    const auth = path === "/api/login" || path === "/api/register" || path === "/api/auth/login" || path === "/api/auth/register";
+    if (r.status === 401 && token && !auth && typeof signedOut === "function") signedOut();
+    const err = new Error((j && j.error) || "Server error " + r.status);
+    err.status = r.status;
+    throw err;
+  }
+  return j;
+}
+
+function toast(t) {
   const el = $("toast");
   if (!el) return;
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toastT);
-  toastT = setTimeout(() => {
-    el.hidden = true;
-  }, ms);
-}
-
-function status(msg, kind = "") {
-  const el = $("st");
-  if (!el) return;
-  el.hidden = !msg;
-  el.textContent = msg || "";
-  el.className = "st" + (kind ? " " + kind : "");
-}
-
-async function api(path, method = "GET", body = null) {
-  const tok = ls.get("tbl_tok");
-  const headers = {};
-  if (tok) headers["Authorization"] = "Bearer " + tok;
-  if (body !== null) headers["Content-Type"] = "application/json";
-  const res = await fetch(path, {
-    method,
-    headers,
-    body: body !== null ? JSON.stringify(body) : undefined,
-  });
-  let data = {};
-  try {
-    data = await res.json();
-  } catch (e) {}
-  if (!res.ok) {
-    if (res.status === 401 && typeof leave === "function") leave();
-    throw new Error(data.error || "Request failed (" + res.status + ")");
-  }
-  return data;
+  el.textContent = t;
+  el.classList.add("on");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.remove("on"), 2400);
 }
 
 const dayEnd = () => {
@@ -84,12 +101,14 @@ const fmtTime = (sec) => {
 };
 
 function go(view) {
-  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "v-" + view));
+  document.querySelectorAll(".view").forEach((v) => {
+    const on = v.id === "v-" + view;
+    v.hidden = !on;
+    v.classList.toggle("cur", on);
+  });
   document.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === view));
-  if (view === "words" && typeof loadDecks === "function") loadDecks();
-  if (view === "today" && typeof paintToday === "function") paintToday();
+  if (view === "words" && typeof paintWords === "function") paintWords();
   if (view === "vocab" && typeof vocLoad === "function") vocLoad();
-  if (view === "practice" && typeof pracOpen === "function") pracOpen();
 }
 
 document.addEventListener("click", (e) => {
