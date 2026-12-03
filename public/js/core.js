@@ -1,105 +1,98 @@
 "use strict";
-const LEARN_AHEAD = 20 * 60000;
-const BTN = [["Again", "g1"], ["Hard", "g2"], ["Good", "g3"], ["Easy", "g4"]];
-let sess = null, rc = null, shown = false, answering = false;
+/* Put a link to your own 10-second loop here (mp4/webm). Leave empty to use the built-in animated demo. */
+const LANDING_VIDEO = "";
+let adm = false;
 
-async function startReview(deckId) {
-  pauseP();
-  if (!tdy || Date.now() >= tdy.start + 864e5) await refreshToday();
-  const now = Date.now(), end = dayEnd(), t = tdy;
-  const scope = cards.filter((c) => !deckId || c.deck === deckId);
-  const L = scope.filter((c) => (c.st === 1 || c.st === 3) && c.due <= now + LEARN_AHEAD).sort((a, b) => a.dir - b.dir || a.due - b.due);
-  const R = scope.filter((c) => c.st === 2 && c.due < end).sort((a, b) => a.dir - b.dir || a.due - b.due).slice(0, t ? Math.max(0, t.revMax - t.revc) : 200);
-  const N = scope.filter((c) => c.st === 0).sort((a, b) => a.dir - b.dir || a.created - b.created || a.id - b.id).slice(0, t ? Math.max(0, t.newMax - t.newc) : 20);
-  if (!L.length && !R.length && !N.length) return toast("Nothing to review right now.");
-  sess = { deck: deckId || 0, L, R, N, done: 0, t0: Date.now(), lastNid: 0 };
-  $("rvm").hidden = false;
-  nextCard();
-}
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
 
-function pickCard() {
-  const s = sess, now = Date.now();
-  const diff = (list) => list.find((c) => (c.nid || c.id) !== s.lastNid) || list[0];
-  const due = s.L.filter((c) => c.due <= now).sort((a, b) => a.due - b.due);
-  if (due.length) return diff(due);
-  if (s.R.length) return diff(s.R);
-  if (s.N.length) return diff(s.N);
-  const ahead = s.L.slice().sort((a, b) => a.due - b.due);
-  return ahead.length ? diff(ahead) : null;
-}
-
-function nextCard() {
-  rc = pickCard();
-  if (!rc) return finishReview();
-  shown = false;
-  answering = false;
-  drawReview();
-}
-
-function drawReview() {
-  const w = rc, s = sess, r = $("rv"), nx = w.nx || [], sp = '<button class="say2" id="rvsay" aria-label="Pronounce">🔊</button>';
-  const k = w.st === 0 ? "n" : w.st === 2 ? "r" : "l";
-  const cn = (c, n, t) => '<b class="c' + c + (k === c ? " cur" : "") + '" title="' + t + '">' + n + "</b>";
-  r.innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="top"><span>' + esc(deckName(w.deck)) + '</span><span class="cnt">' + cn("n", s.N.length, "New") + cn("l", s.L.length, "Learning") + cn("r", s.R.length, "To review") + "</span></div>"
-    + '<div class="rw">' + esc(w.front) + (w.dir === 0 ? sp : "") + "</div>"
-    + (shown ? '<hr class="sep"><p class="rm">' + esc(w.back) + (w.dir === 1 ? sp : "") + "</p>" + (w.sentence ? '<p class="rs">“' + esc(w.sentence) + "”</p>" : "") + '<div class="gr">' + BTN.map((b, i) => '<button class="' + b[1] + '" data-g="' + (i + 1) + '">' + b[0] + "<small>" + esc(nx[i] || "") + "</small></button>").join("") + "</div>" : '<button class="btn" id="rvshow">Show answer</button>');
-}
-
-async function answerCard(grade) {
-  const c = rc;
-  if (!c || answering) return;
-  answering = true;
-  document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = true));
-  try {
-    const j = await api("/api/cards/" + c.id + "/review", "POST", { grade });
-    Object.assign(c, j.card);
-    for (const a of [sess.L, sess.R, sess.N]) {
-      for (let i = a.length - 1; i >= 0; i--) {
-        if (a[i].id === c.id) a.splice(i, 1);
-      }
+const ls = {
+  get: (k) => {
+    try {
+      return localStorage.getItem(k);
+    } catch (e) {
+      return null;
     }
-    if ((c.st === 1 || c.st === 3) && c.due <= Date.now() + LEARN_AHEAD) sess.L.push(c);
-    sess.lastNid = c.nid || c.id;
-    sess.done++;
-    if (j.today) setToday(j.today);
-    nextCard();
-  } catch (err) {
-    answering = false;
-    document.querySelectorAll("#rv .gr button").forEach((b) => (b.disabled = false));
-    toast(err.message);
+  },
+  set: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch (e) {}
+  },
+  del: (k) => {
+    try {
+      localStorage.removeItem(k);
+    } catch (e) {}
+  },
+};
+
+let toastT = null;
+function toast(msg, ms = 2600) {
+  const el = $("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastT);
+  toastT = setTimeout(() => {
+    el.hidden = true;
+  }, ms);
+}
+
+function status(msg, kind = "") {
+  const el = $("st");
+  if (!el) return;
+  el.hidden = !msg;
+  el.textContent = msg || "";
+  el.className = "st" + (kind ? " " + kind : "");
+}
+
+async function api(path, method = "GET", body = null) {
+  const tok = ls.get("tbl_tok");
+  const headers = {};
+  if (tok) headers["Authorization"] = "Bearer " + tok;
+  if (body !== null) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body !== null ? JSON.stringify(body) : undefined,
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch (e) {}
+  if (!res.ok) {
+    if (res.status === 401 && typeof leave === "function") leave();
+    throw new Error(data.error || "Request failed (" + res.status + ")");
   }
+  return data;
 }
 
-function finishReview() {
-  const s = sess, t = tdy, now = Date.now(), mins = Math.max(1, Math.round((now - s.t0) / 60000));
-  const later = cards.filter((c) => (!s.deck || c.deck === s.deck) && (c.st === 1 || c.st === 3) && c.due > now).sort((a, b) => a.due - b.due)[0];
-  const wait = later ? Math.max(1, Math.round((later.due - now) / 60000)) : 0;
-  $("rv").innerHTML = '<button class="cx" id="rvx" aria-label="Close">×</button><div class="fin"><div class="big">🎉</div><h2>Session complete</h2><p class="sub">' + s.done + " card" + (s.done === 1 ? "" : "s") + " in " + mins + " min" + (t && t.streak ? " · 🔥 " + t.streak + "-day streak" : "") + (wait ? "<br>Next card is due in " + (wait < 60 ? wait + " min" : Math.round(wait / 60) + " h") : "") + '</p><button class="btn" id="rvx2">Done</button></div>';
+const dayEnd = () => {
+  const d = new Date();
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+};
+
+const fmtTime = (sec) => {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+};
+
+function go(view) {
+  document.querySelectorAll(".view").forEach((v) => (v.hidden = v.id !== "v-" + view));
+  document.querySelectorAll("[data-v]").forEach((b) => b.classList.toggle("on", b.dataset.v === view));
+  if (view === "words" && typeof loadDecks === "function") loadDecks();
+  if (view === "today" && typeof paintToday === "function") paintToday();
+  if (view === "vocab" && typeof vocLoad === "function") vocLoad();
+  if (view === "practice" && typeof pracOpen === "function") pracOpen();
 }
 
-function closeReview() {
-  $("rvm").hidden = true;
-  sess = null;
-  rc = null;
-  renderWords();
-  paintToday();
-}
-
-$("rv").addEventListener("click", (e) => {
-  const t = e.target;
-  if (t.closest("#rvx") || t.closest("#rvx2")) return closeReview();
-  if (t.closest("#rvsay")) return say(enOf(rc));
-  if (t.closest("#rvshow")) { shown = true; return drawReview(); }
-  const g = t.closest("[data-g]");
-  if (g) answerCard(+g.dataset.g);
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]");
+  if (b) go(b.dataset.v);
 });
-
-document.addEventListener("keydown", (e) => {
-  if ($("rvm").hidden || !rc || !sess || e.target.matches("input,textarea")) return;
-  const k = e.key, ok = k === " " || k === "Enter";
-  if (!shown && ok) { e.preventDefault(); e.stopPropagation(); shown = true; drawReview(); }
-  else if (shown && /^[1-4]$/.test(k)) { e.preventDefault(); e.stopPropagation(); answerCard(+k); }
-  else if (shown && ok) { e.preventDefault(); e.stopPropagation(); answerCard(3); }
-});
-
-$("rvm").addEventListener("mousedown", (e) => { if (e.target === $("rvm")) closeReview(); });
