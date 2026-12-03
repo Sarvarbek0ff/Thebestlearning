@@ -1,8 +1,7 @@
 /* TheBestLearning – router: every request starts here */
 import { analysis } from "./analysis.js";
 import { authUser, googleAuth, login, register, resetPassword, sendCode, verifyEmail } from "./auth.js";
-import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, saveNotesBulk, stats, todayInfo } from "./cards.js";if (p === "/api/cards" && m === "POST") return json(await saveNote(env, user.id, body));
-if (p === "/api/cards/bulk" && m === "POST") return json(await saveNotesBulk(env, user.id, body));
+import { CARD_COLS, newDeck, outCard, recentVideos, saveNote, saveNotesBulk, stats, todayInfo } from "./cards.js";
 import { cacheGet, cachePut, init } from "./db.js";
 import { isAdmin, vocabAi, vocabCard, vocabImport, vocabIndex } from "./dictionary.js";
 import { gemini } from "./gemini.js";
@@ -100,6 +99,7 @@ export default {
         return json({ cards: results.map(outCard) });
       }
       if (p === "/api/cards" && m === "POST") return json(await saveNote(env, user.id, body));
+      if (p === "/api/cards/bulk" && m === "POST") return json(await saveNotesBulk(env, user.id, body));
 
       const cm = p.match(/^\/api\/cards\/(\d+)(?:\/(review))?$/);
       if (cm) {
