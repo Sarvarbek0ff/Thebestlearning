@@ -13,12 +13,55 @@ export const outCard = (r) => ({
   st: r.state, step: r.step, lapses: r.lapses, last: r.lastat, buried: r.buried || 0, state: stateOf(r), nx: previews(r),
 });
 
-export async function newDeck(env, uid, raw) {
-  const name = clean(raw, 40);
-  if (!name) throw new HttpError("Give the deck a name.");
-  const ex = await env.DB.prepare("SELECT id,name,created FROM decks WHERE user_id = ?1 AND name = ?2 COLLATE NOCASE").bind(uid, name).first();
-  if (ex) return ex;
-  return await env.DB.prepare("INSERT INTO decks(user_id,name,created) VALUES(?1,?2,?3) RETURNING id,name,created").bind(uid, name, Date.now()).first();
+export async function saveNotesBulk(env, uid, b) {
+  let deck = null;
+  const dname = clean(b.deck_name, 40);
+  if (dname) deck = await newDeck(env, uid, dname);
+  else deck = await env.DB.prepare("SELECT id,name,created FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();
+  if (!deck) throw new HttpError("Choose or create a deck first.");
+
+  const rawItems = Array.isArray(b.items) ? b.items.slice(0, 40) : [];
+  const seen = new Set();
+  const items = [];
+  for (const it of rawItems) {
+    const front = clean(it && it.front, 80), back = clean(it && it.back, 120), sentence = clean(it && it.sentence, 400);
+    if (!front || !back) continue;
+    const key = front.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    items.push({ front, back, sentence, key });
+  }
+  if (!items.length) return { added: 0, skipped: 0, total: 0, deck, stats: await stats(env, uid), today: await todayInfo(env, uid) };
+
+  const { results: exRows } = await env.DB.prepare("SELECT front FROM cards WHERE user_id = ?1 AND dir = 0").bind(uid).all();
+  const have = new Set();
+  for (const r of exRows || []) have.add(String(r.front || "").toLowerCase());
+
+  const now = Date.now();
+  const ops = [];
+  const fresh = [];
+  for (const it of items) {
+    if (have.has(it.key)) continue;
+    have.add(it.key);
+    fresh.push(it);
+    ops.push(env.DB.prepare("INSERT INTO cards(user_id,deck_id,nid,dir,front,back,sentence,due,created) VALUES(?1,?2,0,0,?3,?4,?5,?6,?6)").bind(uid, deck.id, it.front, it.back, it.sentence, now));
+  }
+  for (let i = 0; i < ops.length; i += 75) await env.DB.batch(ops.slice(i, i + 75));
+  if (fresh.length) {
+    await env.DB.prepare("UPDATE cards SET nid = id WHERE user_id = ?1 AND deck_id = ?2 AND dir = 0 AND nid = 0").bind(uid, deck.id).run();
+    await env.DB.prepare("INSERT INTO daily(user_id,day,saved) VALUES(?1,?2,?3) ON CONFLICT(user_id,day) DO UPDATE SET saved = saved + ?3").bind(uid, dayNum(now), fresh.length).run();
+  }
+  if (b.type === "rev" && fresh.length) {
+    const { results } = await env.DB.prepare("SELECT id, front, back, sentence FROM cards WHERE user_id = ?1 AND deck_id = ?2 AND dir = 0").bind(uid, deck.id).all();
+    const want = new Set(fresh.map((it) => it.key));
+    const revOps = [];
+    for (const r of results || []) {
+      if (!want.has(String(r.front || "").toLowerCase())) continue;
+      revOps.push(env.DB.prepare("INSERT INTO cards(user_id,deck_id,nid,dir,front,back,sentence,due,created) VALUES(?1,?2,?3,1,?4,?5,?6,?7,?7)").bind(uid, deck.id, r.id, r.back, r.front, r.sentence || "", now));
+    }
+    for (let i = 0; i < revOps.length; i += 75) await env.DB.batch(revOps.slice(i, i + 75));
+  }
+  return { added: fresh.length, skipped: items.length - fresh.length, total: items.length, deck, stats: await stats(env, uid), today: await todayInfo(env, uid) };
 }
 
 export async function saveNote(env, uid, b) {
