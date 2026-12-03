@@ -15,7 +15,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, m = req.method;
 
-    // 1. Static files & PWA assets (fixes JS/CSS returning index.html)
+    // 1. Static files & PWA assets
     if (!p.startsWith("/api/")) {
       const pwa = pwaResponse(p);
       if (pwa) return pwa;
@@ -36,19 +36,31 @@ export default {
         }
       }
 
-      // Public auth endpoints
-      if (p === "/api/auth/send-code" && m === "POST") return json(await sendCode(env, body));
-      if (p === "/api/auth/verify" && m === "POST") return json(await verifyEmail(env, body));
-      if (p === "/api/auth/register" && m === "POST") return json(await register(env, body));
-      if (p === "/api/auth/login" && m === "POST") return json(await login(env, body));
-      if (p === "/api/auth/reset" && m === "POST") return json(await resetPassword(env, body));
-      if (p === "/api/auth/google" && m === "POST") return json(await googleAuth(env, body));
+      // Public auth endpoints (supports both /api/... and /api/auth/...)
+      if ((p === "/api/forgot" || p === "/api/auth/send-code") && m === "POST") {
+        return json(await sendCode(env, body, "reset"));
+      }
+      if ((p === "/api/verify" || p === "/api/auth/verify") && m === "POST") {
+        return json(await verifyEmail(env, body));
+      }
+      if ((p === "/api/register" || p === "/api/auth/register") && m === "POST") {
+        return json(await register(env, body));
+      }
+      if ((p === "/api/login" || p === "/api/auth/login") && m === "POST") {
+        return json(await login(env, body));
+      }
+      if ((p === "/api/reset" || p === "/api/auth/reset") && m === "POST") {
+        return json(await resetPassword(env, body));
+      }
+      if (p === "/api/auth/google" && m === "POST") {
+        return json(await googleAuth(env, body));
+      }
       if (p === "/api/config" && m === "GET") {
         return json({ googleClientId: String(env.GOOGLE_CLIENT_ID || "").trim() });
       }
 
-      // Authenticated user check
-      const user = await authUser(env, req);
+      // Authenticated user check: MUST be (req, env)
+      const user = await authUser(req, env);
       if (!user) throw new HttpError("Please log in again.", 401);
       const uid = user.id;
 
@@ -70,15 +82,16 @@ export default {
         return json({ goal, today: await todayInfo(env, uid) });
       }
 
-      if (p === "/api/auth/logout" && m === "POST") {
+      if ((p === "/api/logout" || p === "/api/auth/logout") && m === "POST") {
         const tok = String(req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-        if (tok) await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(tok).run();
+        if (tok) await env.DB.prepare("DELETE FROM sessions WHERE token = ?1").bind(await sha(tok)).run();
         return json({ ok: true });
       }
 
       // YouTube captions & video history
-      if (p === "/api/youtube" && m === "GET") {
-        const id = clean(url.searchParams.get("id"), 20);
+      if ((p === "/api/youtube" || p === "/api/yt") && (m === "GET" || m === "POST")) {
+        const rawId = m === "GET" ? url.searchParams.get("id") : body.id;
+        const id = clean(rawId, 20);
         if (!/^[a-zA-Z0-9_-]{11}$/.test(id)) throw new HttpError("Invalid YouTube video ID.");
         const ck = "yt:" + id;
         const hit = await cacheGet(env, [ck]).catch(() => ({}));
@@ -93,7 +106,7 @@ export default {
       }
 
       if (p === "/api/captions" && m === "GET") {
-        const vkey = clean(url.searchParams.get("vkey"), 120);
+        const vkey = clean(url.searchParams.get("vkey") || url.searchParams.get("key"), 120);
         if (!vkey) throw new HttpError("Missing video key.");
         const row = await env.DB.prepare("SELECT data, upto, total, done FROM caps WHERE user_id = ?1 AND vkey = ?2")
           .bind(uid, vkey)
@@ -101,6 +114,7 @@ export default {
         if (!row) return json({ found: false });
         return json({
           found: true,
+          data: row.data,
           segments: JSON.parse(row.data || "[]"),
           upto: row.upto,
           total: row.total,
@@ -108,10 +122,10 @@ export default {
         });
       }
 
-      if (p === "/api/captions" && m === "POST") {
-        const vkey = clean(body.vkey, 120);
+      if (p === "/api/captions" && (m === "POST" || m === "PUT")) {
+        const vkey = clean(body.vkey || body.key, 120);
         if (!vkey) throw new HttpError("Missing video key.");
-        const segs = Array.isArray(body.segments) ? body.segments : [];
+        const rawData = typeof body.data === "string" ? body.data : JSON.stringify(Array.isArray(body.segments) ? body.segments : []);
         const upto = +body.upto || 0;
         const total = +body.total || 0;
         const done = body.done ? 1 : 0;
@@ -119,13 +133,17 @@ export default {
           "INSERT INTO caps(user_id,vkey,data,upto,total,done,updated) VALUES(?1,?2,?3,?4,?5,?6,?7) " +
             "ON CONFLICT(user_id,vkey) DO UPDATE SET data=excluded.data, upto=excluded.upto, total=excluded.total, done=excluded.done, updated=excluded.updated"
         )
-          .bind(uid, vkey, JSON.stringify(segs), upto, total, done, Date.now())
+          .bind(uid, vkey, rawData, upto, total, done, Date.now())
           .run();
         return json({ ok: true });
       }
 
+      if (p === "/api/videos" && m === "GET") {
+        return json({ videos: await recentVideos(env, uid) });
+      }
+
       if (p === "/api/videos" && m === "POST") {
-        const vkey = clean(body.vkey, 120);
+        const vkey = clean(body.vkey || body.key, 120);
         const kind = clean(body.kind, 20) || "file";
         const title = clean(body.title, 200);
         const pos = Math.max(0, +body.pos || 0);
@@ -147,22 +165,22 @@ export default {
             .bind(uid, dayNum(now), watch)
             .run();
         }
-        return json({ videos: await recentVideos(env, uid), today: await todayInfo(env, uid) });
+        return json({ videos: await recentVideos(env, uid), today: await todayInfo(env, uid), stats: await stats(env, uid) });
       }
 
       // Translations
       if (p === "/api/translate-quick" && m === "POST") {
         return json(await translateQuick(env, body.word, body.sentence));
       }
-      if (p === "/api/translate-word" && m === "POST") {
+      if ((p === "/api/translate-word" || p === "/api/translate") && m === "POST") {
         return json(await translateWordDetails(env, body.word, body.sentence));
       }
       if (p === "/api/translate-words" && m === "POST") {
-        return json(await translateWords(env, Array.isArray(body.words) ? body.words : []));
+        return json(await translateWords(env, Array.isArray(body.words) ? body.words : body.sentence));
       }
       if (p === "/api/translate-lines" && m === "POST") {
         const lines = Array.isArray(body.lines) ? body.lines.slice(0, 60) : [];
-        return json({ translations: await translateLines(env, lines) });
+        return json({ translations: await translateLines(env, lines), lines: await translateLines(env, lines) });
       }
 
       // Decks & Flashcards
