@@ -1,6 +1,6 @@
 {
   "name": "thebestlearning",
-  "main": "src/worker.js",
+    "main": "src/worker.js",
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "compatibility_date": "2025-06-01",
   "vars": {
