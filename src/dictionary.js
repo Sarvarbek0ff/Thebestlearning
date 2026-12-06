@@ -1,18 +1,18 @@
 /* TheBestLearning – vocabulary (dictionary) */
 import { gemini } from "./gemini.js";
 import { DAY, HttpError, clean } from "./util.js";
+import { setting } from "./settings.js";
 
 /* ---------- vocabulary ----------
-   The admin uploads vocab.json (Profile -> Vocabulary admin). The app downloads a small index once, keeps it on the
+   The admin uploads vocab.json (or writes cards with the admin panel). The app downloads a small index once, keeps it on the
    phone and searches it locally (English and Uzbek), so typing is instant. A word that is not in the dictionary is made
    by Gemini on the spot, saved here, and then shared with everybody. */
-const VAI_MAX = 20; // AI-made words per person per day
-const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-const POS_TAG = { noun: "pos_noun", verb: "pos_verb", "irregular verb": "pos_irr", adjective: "pos_adj", adverb: "pos_advprep", preposition: "pos_advprep", "phrasal verb": "phr_pv", idiom: "phr_idm", collocation: "phr_col", phrase: "phr_phr", "verb phrase": "phr_phr" };
-const POS_OK = new Set(["noun", "verb", "irregular verb", "adjective", "adverb", "preposition", "conjunction", "pronoun", "determiner", "interjection", "phrasal verb", "idiom", "collocation", "phrase", "verb phrase", "contraction", "proverb"]);
+export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
+export const POS_TAG = { noun: "pos_noun", verb: "pos_verb", "irregular verb": "pos_irr", adjective: "pos_adj", adverb: "pos_advprep", preposition: "pos_advprep", "phrasal verb": "phr_pv", idiom: "phr_idm", collocation: "phr_col", phrase: "phr_phr", "verb phrase": "phr_phr" };
+export const POS_OK = new Set(["noun", "verb", "irregular verb", "adjective", "adverb", "preposition", "conjunction", "pronoun", "determiner", "interjection", "phrasal verb", "idiom", "collocation", "phrase", "verb phrase", "contraction", "proverb"]);
 // Uzbek text: o‘ g‘ always with the same sign, other apostrophes as ’
-const uzText = (s, n) => clean(s, n).replace(/([oOgG])['’‘ʻʼ`´]/g, "$1‘").replace(/(?<=\w)['’ʻʼ`´](?=\w)/g, "’");
-const enText = (s, n) => clean(String(s ?? "").replace(/[’‘]/g, "'"), n);
+export const uzText = (s, n) => clean(s, n).replace(/([oOgG])['’‘ʻʼ`´]/g, "$1‘").replace(/(?<=\w)['’ʻʼ`´](?=\w)/g, "’");
+export const enText = (s, n) => clean(String(s ?? "").replace(/[’‘]/g, "'"), n);
 
 export async function isAdmin(env, user) {
   const a = String(env.ADMIN_EMAIL || "").trim().toLowerCase();
@@ -24,18 +24,26 @@ async function vocabVer(env) {
   const r = await env.DB.prepare("SELECT v FROM meta WHERE k = 'vver'").first();
   return r ? r.v : "0";
 }
-async function bumpVocab(env) {
+export async function bumpVocab(env) {
   const v = String(Date.now());
   await env.DB.prepare("INSERT INTO meta(k,v) VALUES('vver',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(v).run();
   return v;
 }
-export async function vocabIndex(env, have) {
+// `have` = the version the phone has, `since` = the time to send changes from (a minute earlier, so a change made while the phone was downloading is not lost).
+// A phone with nothing asks without both and gets the whole list once; after that it gets only what changed.
+export async function vocabIndex(env, have, since) {
   const v = await vocabVer(env);
   if (have && have === v) return { v, same: true };
-  const rs = (await env.DB.prepare("SELECT id,w,pos,lvl,uz,cats,forms,src FROM vocab ORDER BY wl, pos").all()).results || [];
-  return { v, items: rs.map((r) => [r.id, r.w, r.pos, r.lvl || "", r.uz, r.cats, r.forms || "", r.src === "ai" ? 1 : 0]) };
+  const cols = "id,w,pos,lvl,uz,cats,forms,src", row = (r) => [r.id, r.w, r.pos, r.lvl || "", r.uz, r.cats, r.forms || "", r.src === "ai" ? 1 : 0];
+  const t = Math.floor(+since || 0);
+  if (!t || !have) return { v, items: ((await env.DB.prepare("SELECT " + cols + " FROM vocab ORDER BY wl, pos").all()).results || []).map(row) };
+  const [up, del] = await env.DB.batch([
+    env.DB.prepare("SELECT " + cols + " FROM vocab WHERE upd >= ?1").bind(t),
+    env.DB.prepare("SELECT id FROM vdel WHERE ts >= ?1 AND id NOT IN (SELECT id FROM vocab)").bind(t),
+  ]);
+  return { v, delta: true, items: (up.results || []).map(row), del: (del.results || []).map((r) => r.id) };
 }
-const outVocab = (r) => ({
+export const outVocab = (r) => ({
   id: r.id, w: r.w, pos: r.pos, lvl: r.lvl || "", reg: r.reg || "", ipa: r.ipa || "", uz: r.uz, df: r.df || "", ex: r.ex || "", exu: r.exu || "",
   syn: (() => { try { return JSON.parse(r.syn || "[]"); } catch (e) { return []; } })(), note: r.note || "", forms: r.forms || "", cats: r.cats, ai: r.src === "ai",
 });
@@ -44,9 +52,9 @@ export async function vocabCard(env, id) {
   if (!r) throw new HttpError("Word not found", 404);
   return outVocab(r);
 }
-const UPSERT_VOCAB = "INSERT INTO vocab(w,wl,pos,lvl,reg,ipa,uz,df,ex,exu,syn,note,forms,cats,src,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16) "
-  + "ON CONFLICT(wl,pos) DO UPDATE SET w=excluded.w, lvl=excluded.lvl, reg=excluded.reg, ipa=excluded.ipa, uz=excluded.uz, df=excluded.df, ex=excluded.ex, exu=excluded.exu, syn=excluded.syn, note=excluded.note, forms=excluded.forms, cats=excluded.cats, src=excluded.src";
-function vocabRow(e, src) {
+export const UPSERT_VOCAB = "INSERT INTO vocab(w,wl,pos,lvl,reg,ipa,uz,df,ex,exu,syn,note,forms,cats,src,created,upd) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?16) "
+  + "ON CONFLICT(wl,pos) DO UPDATE SET w=excluded.w, lvl=excluded.lvl, reg=excluded.reg, ipa=excluded.ipa, uz=excluded.uz, df=excluded.df, ex=excluded.ex, exu=excluded.exu, syn=excluded.syn, note=excluded.note, forms=excluded.forms, cats=excluded.cats, src=excluded.src, upd=excluded.upd";
+export function vocabRow(e, src) {
   const w = enText(e.w, 80), pos = enText(e.pos, 30).toLowerCase(), uz = uzText(e.uz, 200);
   if (!w || !pos || !uz) return null;
   const lvl = LEVELS.includes(String(e.lvl)) ? e.lvl : "";
@@ -76,8 +84,8 @@ export async function vocabAi(env, uid, q0) {
   const old = await env.DB.prepare("SELECT * FROM vocab WHERE wl = ?1 ORDER BY id LIMIT 1").bind(q.toLowerCase()).first();
   if (old) return { card: outVocab(old), cached: true };
   const day = Math.floor(Date.now() / DAY);
-  const used = await env.DB.prepare("SELECT n FROM vai WHERE user_id = ?1 AND day = ?2").bind(uid, day).first();
-  if (used && used.n >= VAI_MAX) throw new HttpError("You used today's " + VAI_MAX + " AI-made words. Try again tomorrow.", 429);
+  const used = await env.DB.prepare("SELECT n FROM vai WHERE user_id = ?1 AND day = ?2").bind(uid, day).first(), max = await setting(env, "vai_max");
+  if (used && used.n >= max) throw new HttpError(max ? "You used today's " + max + " AI-made words. Try again tomorrow." : "New AI-made words are switched off for now.", 429);
   const text = await gemini(env, SYS_VOCAB, q, 900, 12000);
   let o = null;
   try { o = JSON.parse((text.match(/\{[\s\S]*\}/) || [""])[0]); } catch (e) {}
@@ -91,8 +99,8 @@ export async function vocabAi(env, uid, q0) {
   const had = await env.DB.prepare("SELECT * FROM vocab WHERE wl = ?1 AND pos = ?2").bind(row[1], row[2]).first(); // the AI chose a word we already have
   await env.DB.prepare("INSERT INTO vai(user_id,day,n) VALUES(?1,?2,1) ON CONFLICT(user_id,day) DO UPDATE SET n = n + 1").bind(uid, day).run();
   if (had) return { card: outVocab(had), cached: true };
-  await env.DB.prepare("INSERT INTO vocab(w,wl,pos,lvl,reg,ipa,uz,df,ex,exu,syn,note,forms,cats,src,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)").bind(...row).run();
+  await env.DB.prepare("INSERT INTO vocab(w,wl,pos,lvl,reg,ipa,uz,df,ex,exu,syn,note,forms,cats,src,created,upd) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?16)").bind(...row).run();
   const id = (await env.DB.prepare("SELECT id FROM vocab WHERE wl = ?1 AND pos = ?2").bind(row[1], row[2]).first()).id;
   const v = await bumpVocab(env);
-  return { card: await vocabCard(env, id), v, left: VAI_MAX - ((used ? used.n : 0) + 1) };
+  return { card: await vocabCard(env, id), v, left: max - ((used ? used.n : 0) + 1) };
 }

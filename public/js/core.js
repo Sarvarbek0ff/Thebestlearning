@@ -13,26 +13,29 @@ const ls = {
 };
 
 let token = ls.get("tbl_token"), me = null, stats = { words: 0, videos: 0 }, decks = [], cards = [];
-let adm = false;
 let segs = [], ai = -1, aj = -1, kind = "file", yt = null, cur = null, tipS = null, job = null, nowEl = null, io = null;
 const player = $("player"), trc = {}, fcache = {};
-let tdy = null;
-let recent = [];
+let tdy = null;   // today: daily goal, points, streak, limits (from the server)
+let recent = [];  // recently opened videos and the second where each one stopped
 
+/* ================= API ================= */
 async function api(path, method, body) {
   const h = {};
   if (body) h["Content-Type"] = "application/json";
   if (token) h.Authorization = "Bearer " + token;
   let r;
   try { r = await fetch(path, { method: method || "GET", headers: h, body: body ? JSON.stringify(body) : undefined }); }
-  catch (e) { throw new Error("No internet connection."); }
+  catch (e) { setOffline(true); throw new Error("No internet connection."); }
+  if (offline) setTimeout(netBack, 0);
   let j = null;
   try { j = await r.json(); } catch (e) {}
+  if (j && j.today) noteClock(j.today.now);
   if (!r.ok) {
-    const auth = path === "/api/login" || path === "/api/register" || path === "/api/verify" || path === "/api/forgot" || path === "/api/reset" || path === "/api/auth/google";
-    if (r.status === 401 && token && !auth && typeof signedOut === "function") signedOut();
+    const auth = /^\/api\/(login|register|verify-signup|forgot|reset|google)$/.test(path);
+    if (r.status === 401 && token && !auth) signedOut();
     const err = new Error((j && j.error) || "Server error " + r.status);
-    err.status = r.status;
+    err.status = r.status; err.code = (j && j.code) || "";
+    if (err.code === "verify" && token && me) { const u = me; signedOut(true); needVerify(u); } // codes were switched on: this account confirms its email first
     throw err;
   }
   return j;

@@ -2,9 +2,11 @@
 
 /* ================= My words: decks -> flashcards ================= */
 let openDeck = null, deckView = "menu", filter = "all"; // deckView: "menu" (Repeat words / Practice) or "list" (all words)
-const isDue = (c) => c.st === 0 || (c.st === 2 ? c.due < dayEnd() : c.due <= Date.now());
+const isDue = (c) => !c.susp && !isBuried(c) && (c.st === 0 || (c.st === 2 ? c.due < dayEnd() : c.due <= nowMs()));
 function dueText(c) {
-  const now = Date.now();
+  const now = nowMs();
+  if (c.susp) return "Not in review";
+  if (isBuried(c)) return "Hidden until tomorrow";
   if (c.st === 0) return "New";
   if (c.st === 2) return c.due < dayEnd() ? "Due today" : "in " + (Math.round((c.due - dayEnd()) / 864e5) + 1) + " d";
   const m = (c.due - now) / 6e4;
@@ -15,7 +17,8 @@ const enOf = (c) => (c.dir === 0 ? c.front : c.back);
 function cardHTML(c) {
   return '<article class="fc"><button class="ed" data-id="' + c.id + '" aria-label="Edit">✎</button><button class="del" data-id="' + c.id + '" aria-label="Delete">×</button><div class="fb"><div class="fw">' + esc(c.front)
     + '<button class="say2" data-w="' + esc(enOf(c)) + '" aria-label="Pronounce">🔊</button></div><div class="fm">' + esc(c.back)
-    + '</div><div class="fs2"><span class="bd ' + c.state + '">' + STATE[c.state] + "</span><span>" + (c.dir ? "UZ → EN · " : "EN → UZ · ") + dueText(c) + "</span></div></div></article>";
+    + '</div><div class="fs2"><span><span class="bd ' + c.state + '">' + STATE[c.state] + "</span>" + (c.susp ? ' <span class="bd susp">Suspended</span>' : "") + (c.lapses >= TBLSRS.LEECH ? ' <span class="bd lch">🩸 Hard</span>' : "") + "</span><span>" + (c.dir ? "UZ → EN · " : "EN → UZ · ") + dueText(c) + "</span></div>"
+    + (c.susp ? '<button class="btn alt sm unsus" data-id="' + c.id + '">▶ Bring back to review</button>' : "") + "</div></article>";
 }
 function renderWords() {
   const root = $("wbody");
@@ -40,7 +43,7 @@ function renderWords() {
       + '<div class="dmenu"><div class="dstat"><div class="n"><b>' + q.n + '</b><span>New</span></div><div class="l"><b>' + q.l + '</b><span>Learning</span></div><div class="r"><b>' + q.r + "</b><span>To review</span></div></div>"
       + '<button class="dact pri" id="drep">Repeat words<small>' + (q.total ? q.total + " card" + (q.total === 1 ? "" : "s") + " to review now" : "Nothing due · opens all " + words + " words") + "</small></button>"
       + '<button class="dact sec" id="dprac">Practice<small>Fill the blank, match pairs, listen &amp; type, say it</small></button>'
-      + '<div class="dlinks"><button class="btn alt sm" id="dlist">All words · ' + words + "</button></div></div>";
+      + '<div class="dlinks"><button class="btn alt sm" id="dlist">All words · ' + words + '</button><button class="btn alt sm" id="dopt">⚙ Daily limits · ' + (d.newlim ?? 20) + " new</button></div></div>";
     return;
   }
   const cnt = { all: all.length, due: 0, new: 0, learning: 0, mastered: 0 };
@@ -74,7 +77,7 @@ async function deleteDeck(id) {
     const j = await api("/api/decks/" + id, "DELETE");
     cards = cards.filter((c) => c.deck !== id); decks = decks.filter((x) => x.id !== id);
     if (openDeck === id) openDeck = null;
-    stats = j.stats; paintStats(); renderWords(); markSaved(); toast("Deck deleted");
+    stats = j.stats; paintStats(); renderWords(); markSaved(); saveSnap(); toast("Deck deleted");
   } catch (err) { toast(err.message); }
 }
 $("wbody").addEventListener("click", async (e) => {
@@ -92,6 +95,9 @@ $("wbody").addEventListener("click", async (e) => {
   if (t.closest("#dlist")) { deckView = "list"; filter = "all"; window.scrollTo(0, 0); return renderWords(); }
   if (t.closest("#dprac")) return openPractice(openDeck);
   const sy = t.closest(".say2"); if (sy) return say(sy.dataset.w);
+  if (t.closest("#dopt")) return openDeckOptions(openDeck);
+  const un = t.closest(".unsus");
+  if (un) { const c = findCard(+un.dataset.id); if (c) { const op = { op: "suspend", card: c.id, on: 0, ts: nowMs() }; applyAside(op); pushOp(op); renderWords(); paintToday(); toast("Back in review ✓"); } return; }
   const ed = t.closest(".ed"); if (ed) return openEdit(+ed.dataset.id);
   const d = t.closest(".del");
   if (d) {
@@ -99,9 +105,27 @@ $("wbody").addEventListener("click", async (e) => {
     try {
       const j = await api("/api/cards/" + id, "DELETE");
       cards = c && c.dir === 0 ? cards.filter((x) => x.nid !== c.nid && x.id !== c.id) : cards.filter((x) => x.id !== id);
-      stats = j.stats; paintStats(); renderWords(); markSaved();
+      stats = j.stats; paintStats(); renderWords(); markSaved(); saveSnap();
     } catch (err) { toast(err.message); }
     return;
   }
   if (t.closest("#ddel")) deleteDeck(openDeck);
 });
+
+/* ---------- daily limits of one deck ---------- */
+let optDeck = 0;
+function openDeckOptions(id) {
+  const d = deckOf(id); if (!d) return;
+  optDeck = id; $("optt").textContent = d.name; $("optn").value = d.newlim ?? 20; $("optr").value = d.revlim ?? 200; $("opte").textContent = ""; $("optm").hidden = false;
+}
+$("optx").onclick = () => ($("optm").hidden = true);
+$("optm").addEventListener("mousedown", (e) => { if (e.target === $("optm")) $("optm").hidden = true; });
+$("optf").onsubmit = async (e) => {
+  e.preventDefault();
+  const b = $("optok"); b.disabled = true; $("opte").textContent = "";
+  try {
+    const j = await api("/api/decks/" + optDeck, "PUT", { newlim: $("optn").value, revlim: $("optr").value });
+    decks = decks.map((d) => (d.id === j.deck.id ? j.deck : d)); saveSnap(); $("optm").hidden = true; renderWords(); paintToday(); toast("Saved ✓");
+  } catch (err) { $("opte").textContent = err.message; }
+  finally { b.disabled = false; }
+};

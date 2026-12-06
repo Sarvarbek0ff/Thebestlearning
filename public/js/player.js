@@ -12,7 +12,7 @@ const ytApi = () => new Promise((ok, no) => {
 });
 function resetStage() {
   flush(true); // save where the previous video stopped
-  if (job) job.stop = true; job = null; stopUI(); prog(null); $("paste").hidden = true;
+  if (job) job.stop = true; job = null; stopUI(); prog(null); $("paste").hidden = true; $("subb").hidden = true;
   segs = []; ai = aj = -1; cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
@@ -39,67 +39,88 @@ async function finishVideo(title) {
   try { const j = await api("/api/videos", "POST", { kind: cur.kind, key: cur.key, title: title || null }); stats = j.stats; recent = j.videos || recent; paintStats(); paintCont(); } catch (e) {}
 }
 
+/* YouTube captions, in this order: 1) saved before  2) YouTube's own captions  3) the AI listens to the video  4) paste */
+const capUrl = (key) => "/api/captions?key=" + encodeURIComponent(key);
+const saveCaps = (key, list, dur, done, upto) => api("/api/captions", "PUT", { key, data: JSON.stringify(list), upto: upto || (list.length ? list[list.length - 1].end : 0), total: dur || 0, done: !!done }).catch(() => {});
 $("goyt").onclick = async () => {
   const id = ytId($("url").value);
   if (!id) return status("That does not look like a YouTube link.", "bad");
   resetStage(); const mine = (cur = { kind: "yt", key: id, yt: id }); showStage(); status("Getting captions…");
-  const caps = api("/api/yt", "POST", { id }).then((j) => ({ j }), (e) => ({ e })); // starts at once, while the player is loading
-  let perr = false;
-  try { await loadYT(id); } catch (e) { perr = true; }
-  const r = await caps;
+  const ready = loadYT(id).then(() => true, () => false); // the player loads while we look for captions
+  const sv = await api(capUrl("yt:" + id)).catch(() => null);
   if (cur !== mine) return;
-  if (r.e) return noCaps(r.e.message);
-  add(r.j.segments, 0); await finishVideo(null);
-  if (perr) status("Captions are ready, but the YouTube player could not load.", "bad");
+  let own = [], reason = "";
+  if (sv && sv.data) { try { own = JSON.parse(sv.data) || []; } catch (e) {} }
+  if (own.length && sv.done) { add(own, 0); return ytDone(mine, ready); }
+  if (!own.length) {
+    try {
+      const j = await api("/api/yt", "POST", { id });
+      if (cur !== mine) return;
+      add(j.segments, 0); return ytDone(mine, ready);
+    } catch (e) { reason = e.message; if (cur !== mine) return; if (!e.status) return noCaps(reason); }
+  } else add(own, 0);
+  await ytAi(id, mine, own, own.length ? Math.floor(sv.upto || 0) : 0, ready, reason);
 };
+async function ytDone(mine, ready) {
+  await finishVideo(null);
+  if (!(await ready) && cur === mine) status("Captions are ready, but the YouTube player could not load.", "bad");
+}
+async function ytLength(mine, ready) { // seconds, 0 if the player does not know
+  if (!(await ready)) return 0;
+  for (let i = 0; i < 30 && cur === mine; i++) { const d = yt && yt.getDuration ? yt.getDuration() : 0; if (d > 0) return d; await sleep(200); }
+  return 0;
+}
+async function ytAi(id, mine, list, from, ready, reason) { // from: where earlier AI captions stopped
+  const dur = await ytLength(mine, ready), key = "yt:" + id, t0 = Date.now();
+  if (cur !== mine) return;
+  let problem = "";
+  const waiting = () => status((from ? "AI captions: " + fmt(from) + (dur ? " of " + fmt(dur) : "") + ", continuing… " : "YouTube did not give the captions. Now the AI listens to the video, usually 1–3 minutes… ") + fmt((Date.now() - t0) / 1000) + " · keep this screen open");
+  const tick = setInterval(() => { if (cur === mine) waiting(); else clearInterval(tick); }, 1000);
+  waiting(); keepAwake(true);
+  let complete = false;
+  try {
+    for (let round = 0; round < 4 && !complete; round++) {
+      const j = await api("/api/yt-ai", "POST", { id, from, dur });
+      if (cur !== mine) return;
+      add(j.segments, 0); list.push(...j.segments);
+      const end = list.length ? list[list.length - 1].end : 0;
+      // complete: near the end of the video, or nothing more is spoken after the last line
+      complete = list.length > 0 && !j.cut && (!dur || end >= dur - Math.max(90, dur * 0.1) || (from > 0 && !j.segments.length));
+      const upto = Math.floor(j.upto || end);
+      if (list.length) await saveCaps(key, list, dur, complete, upto);
+      if (!complete && upto < from + 30) break; // no progress
+      from = upto;
+    }
+  } catch (e) { problem = e.message; }
+  finally { clearInterval(tick); keepAwake(false); }
+  if (cur !== mine) return;
+  if (!list.length) return noCaps((problem || "The AI returned no captions.") + (reason ? " YouTube: " + reason : ""));
+  await finishVideo(null);
+  if (!complete) {
+    status("The AI captions reach " + fmt(list[list.length - 1].end) + (dur ? " of " + fmt(dur) : "") + ". Open the video again later to continue, or paste the full transcript below.", "bad");
+    $("preason").textContent = problem || reason || ""; $("paste").hidden = false;
+  }
+}
 function noCaps(reason) {
-  status("The captions could not be loaded automatically (YouTube sometimes blocks servers). Paste the transcript below, it takes 20 seconds.", "bad");
+  status("Automatic captions did not work for this video. Paste the transcript below, it takes 20 seconds.", "bad");
   $("preason").textContent = reason || ""; $("paste").hidden = false;
 }
 
-/* ---- transcript pasted from YouTube, or a .srt / .vtt file ---- */
-function parseTranscript(raw) {
-  const t = String(raw).replace(/^﻿/, "").replace(/\r/g, "").trim();
-  const T = (s) => { const p = s.replace(",", ".").split(":").map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : NaN; };
-  let cues = [];
-  if (t.includes("-->")) {
-    let prev = [];
-    for (const b of t.split(/\n{2,}/)) {
-      const L = b.split("\n"), k = L.findIndex((l) => l.includes("-->")); if (k < 0) continue;
-      const m = L[k].match(/([\d:.,]+)\s*-->\s*([\d:.,]+)/); if (!m) continue;
-      const own = L.slice(k + 1).map((l) => l.replace(/<[^>]+>/g, "").trim()).filter(Boolean);
-      const fresh = own.filter((l) => !prev.includes(l)); prev = own; // auto captions repeat the previous line
-      if (fresh.length) cues.push({ start: T(m[1]), end: T(m[2]), text: fresh.join(" ") });
-    }
-  } else {
-    let c = null;
-    for (const l of t.split("\n").map((x) => x.trim()).filter(Boolean)) {
-      const m = l.match(/^(\d{1,2}:\d{2}(?::\d{2})?)(?:\s+(.*))?$/);
-      if (m) { if (c) cues.push(c); c = { start: T(m[1]), text: m[2] || "" }; }
-      else if (c) c.text += (c.text ? " " : "") + l;
-    }
-    if (c) cues.push(c);
-    cues.forEach((x, i) => { x.end = i + 1 < cues.length ? cues[i + 1].start : x.start + 4; });
-  }
-  cues = cues.filter((c) => isFinite(c.start) && isFinite(c.end) && c.text).sort((a, b) => a.start - b.start);
-  if (!cues.length) throw new Error("I could not find any timestamps. Paste text like “0:05” with the sentence under it, or choose a .srt / .vtt file.");
-  const out = []; let cu = null;
-  for (const c of cues) {
-    const x = c.text.replace(/\s+/g, " ").trim();
-    if (!cu) cu = { start: c.start, end: c.end, text: x }; else { cu.text += " " + x; cu.end = c.end; }
-    if (cu.text.length >= 70 || /[.!?]$/.test(cu.text)) { out.push(cu); cu = null; }
-  }
-  if (cu) out.push(cu);
-  return out;
-}
+/* ---- transcript pasted from YouTube, or a .srt / .vtt / .ass file (the reading of the text is in subs.js) ---- */
 async function usePasted(text) {
-  if (!cur || cur.kind !== "yt") return;
+  if (!cur) return;
   const mine = cur;
   try {
     const list = parseTranscript(text);
-    $("paste").hidden = true; segs = []; drawT(); add(list, 0);
-    await finishVideo(null);
+    if (mine.kind === "file" && job) { job.stop = true; job.replaced = true; } // the subtitles replace the AI listening
+    $("paste").hidden = true; $("subb").hidden = true; segs = []; drawT(); add(list, 0);
+    if (job) job.raw = list;
+    const dur = mine.kind === "file" ? player.duration || 0 : 0;
+    await saveCaps((mine.kind === "yt" ? "yt:" : "") + mine.key, list, dur, true); // saved: next time this video opens with these captions
+    if (cur !== mine) return;
+    stopUI(); await finishVideo(mine.title || null);
   } catch (e) { status(e.message, "bad"); }
 }
 $("pgo").onclick = () => usePasted($("ptxt").value);
-$("pfile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { const tx = await f.text(); $("ptxt").value = tx.slice(0, 400000); usePasted(tx); } };
+$("pfile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const tx = await readTextFile(f); $("ptxt").value = tx.slice(0, 400000); usePasted(tx); } catch (er) { status(er.message, "bad"); } };
+$("sfile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { usePasted(await readTextFile(f)); } catch (er) { status(er.message, "bad"); } };

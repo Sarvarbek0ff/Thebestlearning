@@ -40,7 +40,8 @@ function modeWhy(m, ws, fills) {
   if (m === "mix" && ws < 2 && !fills && !canSpeak()) return "Add more words first";
   return "";
 }
-function openPractice(deck) { pz = { deck, items: [], i: 0, ok: 0, tot: 0, pend: 0, mode: "mix", cur: null, done: false }; $("prm").hidden = false; pzMenu(); }
+function openPractice(deck) { pz = { deck, items: [], i: 0, ok: 0, tot: 0, pend: 0, log: {}, mode: "mix", cur: null, done: false }; $("prm").hidden = false; pzMenu(); }
+const pzLog = (type, ok, tot) => { const x = pz.log[type] || (pz.log[type] = [0, 0]); x[0] += ok; x[1] += tot; }; // per exercise type, for the analysis
 function closePractice() {
   if (pz) pzSend();
   if (rec) { try { rec.stop(); } catch (e) {} }
@@ -99,6 +100,7 @@ function pzDraw() {
 function pzResult(ok, html) { // show the answer and the Next button
   if (!pz || pz.done) return;
   pz.done = true; pz.tot++; if (ok) { pz.ok++; pz.pend++; }
+  if (pz.cur) pzLog(pz.cur.t, ok ? 1 : 0, 1);
   const fb = $("pfb"); fb.className = "pf " + (ok ? "ok" : "no"); fb.innerHTML = html;
   const last = pz.i + 1 >= pz.items.length, pin = $("pin"); if (pin) pin.readOnly = true;
   $("prow").innerHTML = '<button class="btn" id="pnext">' + (last ? "Finish" : "Next") + "</button>";
@@ -118,9 +120,9 @@ function pzCheck(skip) {
 }
 function pzNext() { if (!pz) return; pz.i++; pzDraw(); }
 async function pzSend() { // only this sends points to the server
-  if (!pz || !pz.pend) return 0;
-  const n = pz.pend; pz.pend = 0;
-  try { const j = await api("/api/practice", "POST", { correct: n }); setToday(j.today); return j.added; } catch (e) { return 0; }
+  if (!pz || (!pz.pend && !Object.keys(pz.log).length)) return 0;
+  const n = pz.pend, log = Object.entries(pz.log).map(([type, [ok, tot]]) => ({ type, ok, tot })); pz.pend = 0; pz.log = {};
+  try { const j = await api("/api/practice", "POST", { correct: n, log }); setToday(j.today); return j.added; } catch (e) { return 0; }
 }
 async function pzFinish() {
   const added = await pzSend(); if (!pz) return;
@@ -139,7 +141,7 @@ function pzMatch(b) {
     a.b.classList.add("ok"); b.classList.add("ok"); a.b.disabled = b.disabled = true; m.left--;
     if (!m.bad[id]) m.clean++;
     if (!m.left) {
-      const n = pz.items[pz.i].cs.length; pz.tot += n; pz.ok += m.clean; pz.pend += m.clean; pz.done = true;
+      const n = pz.items[pz.i].cs.length; pz.tot += n; pz.ok += m.clean; pz.pend += m.clean; pz.done = true; pzLog("match", m.clean, n);
       const fb = $("pfb"); fb.className = "pf " + (m.clean === n ? "ok" : "no"); fb.innerHTML = m.clean === n ? "✓ All pairs without a mistake!" : m.clean + " of " + n + " pairs without a mistake";
       $("prow").innerHTML = '<button class="btn" id="pnext">' + (pz.i + 1 >= pz.items.length ? "Finish" : "Next") + "</button>";
     }

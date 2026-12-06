@@ -131,8 +131,8 @@ async function wavSource(f) {
   });
 }
 
-/* MP4 / M4A / MOV: read only the audio track (the video data is never loaded) */
-async function mp4Source(f) {
+/* MP4 / M4A / MOV: only the needed track is read (the video data is never loaded) */
+async function mp4Open(f) {
   let pos = 0, moov = null;
   while (pos + 8 <= f.size) {
     const h = new DataView(await f.slice(pos, pos + 16).arrayBuffer());
@@ -143,22 +143,114 @@ async function mp4Source(f) {
     pos += sz;
   }
   if (!moov) throw new Error("no moov box");
-  const dv = new DataView(moov), u8 = new Uint8Array(moov), T = (o) => String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
+  const m = { f, ...mp4Boxes(moov) }, { dv, u8, T, kids, path } = m;
+  const top = kids(0, moov.byteLength), chapters = new Set();
+  m.traks = top.filter((b) => b.t === "trak").map((box) => {
+    const hd = path(box, "mdia", "hdlr"), mdhd = path(box, "mdia", "mdhd"), tkhd = path(box, "tkhd"), stbl = path(box, "mdia", "minf", "stbl");
+    if (!hd || !mdhd || !tkhd || !stbl) return null;
+    const chap = path(box, "tref", "chap");
+    if (chap) for (let o = chap.s; o + 4 <= chap.e; o += 4) chapters.add(dv.getUint32(o));
+    const v1 = u8[mdhd.s] === 1, lang = dv.getUint16(mdhd.s + (v1 ? 32 : 20));
+    const stsd = path(stbl, "stsd"), es = stsd ? stsd.s + 8 : 0;
+    return {
+      stbl, stsd, handler: T(hd.s + 8), id: dv.getUint32(tkhd.s + (u8[tkhd.s] === 1 ? 20 : 12)),
+      scale: dv.getUint32(mdhd.s + (v1 ? 20 : 12)) || 1,
+      mdur: v1 ? dv.getUint32(mdhd.s + 24) * 4294967296 + dv.getUint32(mdhd.s + 28) : dv.getUint32(mdhd.s + 16),
+      lang: String.fromCharCode(((lang >> 10) & 31) + 96, ((lang >> 5) & 31) + 96, (lang & 31) + 96),
+      entry: es ? T(es + 4) : "", es,
+    };
+  }).filter(Boolean);
+  m.chapters = chapters;
+  m.trex = {};
+  const mvex = top.find((b) => b.t === "mvex");
+  if (mvex) for (const x of kids(mvex.s, mvex.e)) if (x.t === "trex") m.trex[dv.getUint32(x.s + 4)] = { dur: dv.getUint32(x.s + 12), size: dv.getUint32(x.s + 16) };
+  return m;
+}
+function mp4Boxes(buffer) {
+  const dv = new DataView(buffer), u8 = new Uint8Array(buffer), T = (o) => String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]);
   const kids = (s, e) => {
     const out = [];
-    while (s + 8 <= e) { let sz = dv.getUint32(s), hl = 8; if (sz === 1) { sz = dv.getUint32(s + 8) * 4294967296 + dv.getUint32(s + 12); hl = 16; } else if (sz === 0) sz = e - s; if (sz < hl || s + sz > e) break; out.push({ t: T(s + 4), s: s + hl, e: s + sz }); s += sz; }
+    while (s + 8 <= e) { let sz = dv.getUint32(s), hl = 8; if (sz === 1) { sz = dv.getUint32(s + 8) * 4294967296 + dv.getUint32(s + 12); hl = 16; } else if (sz === 0) sz = e - s; if (sz < hl || s + sz > e) break; out.push({ t: T(s + 4), a: s, s: s + hl, e: s + sz }); s += sz; }
     return out;
   };
   const path = (b, ...names) => { for (const n of names) { if (!b) return null; b = kids(b.s, b.e).find((x) => x.t === n) || null; } return b; };
-  const trak = kids(0, moov.byteLength).filter((b) => b.t === "trak").find((b) => { const h = path(b, "mdia", "hdlr"); return h && T(h.s + 8) === "soun"; });
-  if (!trak) throw new Error("no audio track");
-  const mdhd = path(trak, "mdia", "mdhd"), stbl = path(trak, "mdia", "minf", "stbl");
-  const v1 = u8[mdhd.s] === 1, scale = dv.getUint32(mdhd.s + (v1 ? 20 : 12));
-  const mdur = v1 ? dv.getUint32(mdhd.s + 24) * 4294967296 + dv.getUint32(mdhd.s + 28) : dv.getUint32(mdhd.s + 16);
-  const stsd = path(stbl, "stsd"), es = stsd.s + 8, entryEnd = es + dv.getUint32(es), ety = T(es + 4);
+  return { dv, u8, T, kids, path };
+}
+// the sample table of a track: where every packet is, how big, at what time (seconds) and how long
+async function mp4Samples(m, t) {
+  const { dv, path } = m, stbl = t.stbl, scale = t.scale;
+  const stsz = path(stbl, "stsz"), n = stsz ? dv.getUint32(stsz.s + 8) : 0;
+  if (!n) return mp4Fragments(m, t);
+  const fixed = dv.getUint32(stsz.s + 4), sizes = new Uint32Array(n);
+  for (let i = 0; i < n; i++) sizes[i] = fixed || dv.getUint32(stsz.s + 12 + 4 * i);
+  const stco = path(stbl, "stco"), co64 = path(stbl, "co64"), cb = stco || co64;
+  if (!cb) throw new Error("no chunk offsets");
+  const cn = dv.getUint32(cb.s + 4), coff = new Float64Array(cn);
+  for (let i = 0; i < cn; i++) coff[i] = stco ? dv.getUint32(cb.s + 8 + 4 * i) : dv.getUint32(cb.s + 8 + 8 * i) * 4294967296 + dv.getUint32(cb.s + 12 + 8 * i);
+  const stsc = path(stbl, "stsc"), sn = dv.getUint32(stsc.s + 4), offs = new Float64Array(n);
+  let si = 0;
+  for (let r = 0; r < sn; r++) {
+    const first = dv.getUint32(stsc.s + 8 + 12 * r), spc = dv.getUint32(stsc.s + 12 + 12 * r), last = r + 1 < sn ? dv.getUint32(stsc.s + 8 + 12 * (r + 1)) - 1 : cn;
+    for (let c = first; c <= last && si < n; c++) { let o = coff[c - 1]; for (let k = 0; k < spc && si < n; k++) { offs[si] = o; o += sizes[si]; si++; } }
+  }
+  const stts = path(stbl, "stts"), tn = dv.getUint32(stts.s + 4), times = new Float64Array(n), durs = new Float64Array(n);
+  let tt = 0, ix = 0;
+  for (let r = 0; r < tn; r++) { const cnt = dv.getUint32(stts.s + 8 + 8 * r), d = dv.getUint32(stts.s + 12 + 8 * r); for (let k = 0; k < cnt && ix < n; k++) { durs[ix] = d / scale; times[ix++] = tt / scale; tt += d; } }
+  return { n, sizes, offs, times, durs, duration: t.mdur ? t.mdur / scale : times[n - 1] };
+}
+// "fragmented" MP4 (screen recorders, some downloaders): the table is spread over many small "moof" parts
+async function mp4Fragments(m, t) {
+  const read = fileReader(m.f), sizes = [], offs = [], times = [], durs = [];
+  let pos = 0, clock = 0, parts = 0;
+  while (pos + 8 <= m.f.size) {
+    const h = await read(pos, 16), hv = new DataView(h.buffer, h.byteOffset, h.length);
+    let sz = hv.getUint32(0); if (sz === 1 && h.length >= 16) sz = hv.getUint32(8) * 4294967296 + hv.getUint32(12); else if (sz === 0) sz = m.f.size - pos;
+    if (sz < 8) break;
+    if (String.fromCharCode(h[4], h[5], h[6], h[7]) === "moof" && sz < 2e7) {
+      if (!(++parts % 64)) await new Promise((r) => setTimeout(r));
+      const box = mp4Boxes((await read(pos, sz)).slice().buffer), { dv, kids } = box;
+      const moof = kids(0, sz)[0]; let before = pos; // where the data of the previous track part ended
+      for (const traf of moof ? kids(moof.s, moof.e).filter((x) => x.t === "traf") : []) {
+        const parts2 = kids(traf.s, traf.e), tfhd = parts2.find((x) => x.t === "tfhd"); if (!tfhd) continue;
+        const flags = dv.getUint32(tfhd.s) & 0xffffff, id = dv.getUint32(tfhd.s + 4), def = Object.assign({ dur: 0, size: 0 }, m.trex[id]), mine = id === t.id;
+        let p = tfhd.s + 8, base = before;
+        if (flags & 1) { base = dv.getUint32(p) * 4294967296 + dv.getUint32(p + 4); p += 8; } else if (flags & 0x20000) base = pos;
+        if (flags & 2) p += 4;
+        if (flags & 8) { def.dur = dv.getUint32(p); p += 4; }
+        if (flags & 16) def.size = dv.getUint32(p);
+        const tfdt = parts2.find((x) => x.t === "tfdt");
+        if (mine && tfdt) clock = dv.getUint8(tfdt.s) === 1 ? dv.getUint32(tfdt.s + 4) * 4294967296 + dv.getUint32(tfdt.s + 8) : dv.getUint32(tfdt.s + 4);
+        let data = base;
+        for (const trun of parts2.filter((x) => x.t === "trun")) {
+          const rf = dv.getUint32(trun.s) & 0xffffff, count = dv.getUint32(trun.s + 4);
+          let q = trun.s + 8;
+          if (rf & 1) { data = base + dv.getInt32(q); q += 4; }
+          if (rf & 4) q += 4;
+          for (let i = 0; i < count; i++) {
+            let d = def.dur, size = def.size;
+            if (rf & 0x100) { d = dv.getUint32(q); q += 4; }
+            if (rf & 0x200) { size = dv.getUint32(q); q += 4; }
+            if (rf & 0x400) q += 4;
+            if (rf & 0x800) q += 4;
+            if (mine && data + size <= m.f.size) { offs.push(data); sizes.push(size); times.push(clock / t.scale); durs.push(d / t.scale); clock += d; }
+            data += size;
+          }
+        }
+        before = data;
+      }
+    }
+    pos += sz;
+  }
+  const n = sizes.length;
+  if (!n) throw new Error("empty mp4 track");
+  return { n, sizes, offs, times, durs, duration: times[n - 1] + durs[n - 1] };
+}
+function mp4AudioConfig(m, t) {
+  const { dv, u8, T, kids } = m, es = t.es, entryEnd = es + dv.getUint32(es), ety = t.entry;
   const sver = dv.getUint16(es + 16), ch = dv.getUint16(es + 24), sr = dv.getUint16(es + 32);
-  const ek = kids(es + 36 + (sver === 1 ? 16 : sver === 2 ? 36 : 0), entryEnd);
-  let cfg = null;
+  const start = es + 36 + (sver === 1 ? 16 : sver === 2 ? 36 : 0);
+  let ek = kids(start, entryEnd);
+  const wave = ek.find((x) => x.t === "wave"); if (wave) ek = ek.concat(kids(wave.s, wave.e)); // old QuickTime files
   if (ety === "mp4a") {
     const d = ek.find((x) => x.t === "esds"); if (!d) throw new Error("no esds");
     let p = d.s + 4, ot = 0, asc = null;
@@ -170,50 +262,77 @@ async function mp4Source(f) {
       if (tag === 5) { asc = u8.slice(p, end); break; }
       p = end;
     }
-    if (ot === 0x6b || ot === 0x69) cfg = { codec: "mp3", sampleRate: sr, numberOfChannels: ch };
-    else if (ot === 0x40 && asc && asc.length > 1) { let aot = asc[0] >> 3; if (aot === 31) aot = 32 + (((asc[0] & 7) << 3) | (asc[1] >> 5)); cfg = { codec: "mp4a.40." + aot, sampleRate: sr, numberOfChannels: ch, description: asc }; }
+    if (ot === 0x6b || ot === 0x69) return { codec: "mp3", sampleRate: sr, numberOfChannels: ch };
+    if (ot === 0x40 && asc && asc.length > 1) { let aot = asc[0] >> 3; if (aot === 31) aot = 32 + (((asc[0] & 7) << 3) | (asc[1] >> 5)); return { codec: "mp4a.40." + aot, sampleRate: sr, numberOfChannels: ch, description: asc }; }
   } else if (ety === "Opus") {
     const d = ek.find((x) => x.t === "dOps"); if (!d) throw new Error("no dOps");
     const map = u8.subarray(d.s + 11, d.e), oh = new Uint8Array(19 + map.length), ov = new DataView(oh.buffer);
     oh.set([0x4f, 0x70, 0x75, 0x73, 0x48, 0x65, 0x61, 0x64, 1, u8[d.s + 1]]);
     ov.setUint16(10, dv.getUint16(d.s + 2), true); ov.setUint32(12, dv.getUint32(d.s + 4), true); ov.setInt16(16, dv.getInt16(d.s + 8), true); oh[18] = u8[d.s + 10]; oh.set(map, 19);
-    cfg = { codec: "opus", sampleRate: 48000, numberOfChannels: u8[d.s + 1], description: oh };
-  }
-  if (!cfg || !(await AudioDecoder.isConfigSupported(cfg)).supported) throw new Error("audio codec not supported");
-  // sample table: where every audio packet is, how big, and at what time
-  const stsz = path(stbl, "stsz"), n = dv.getUint32(stsz.s + 8), fixed = dv.getUint32(stsz.s + 4), sizes = new Uint32Array(n);
-  for (let i = 0; i < n; i++) sizes[i] = fixed || dv.getUint32(stsz.s + 12 + 4 * i);
-  const stco = path(stbl, "stco"), co64 = path(stbl, "co64"), cb = stco || co64;
-  if (!n || !cb) throw new Error("empty or fragmented mp4");
-  const cn = dv.getUint32(cb.s + 4), coff = new Float64Array(cn);
-  for (let i = 0; i < cn; i++) coff[i] = stco ? dv.getUint32(cb.s + 8 + 4 * i) : dv.getUint32(cb.s + 8 + 8 * i) * 4294967296 + dv.getUint32(cb.s + 12 + 8 * i);
-  const stsc = path(stbl, "stsc"), sn = dv.getUint32(stsc.s + 4), offs = new Float64Array(n);
-  let si = 0;
-  for (let r = 0; r < sn; r++) {
-    const first = dv.getUint32(stsc.s + 8 + 12 * r), spc = dv.getUint32(stsc.s + 12 + 12 * r), last = r + 1 < sn ? dv.getUint32(stsc.s + 8 + 12 * (r + 1)) - 1 : cn;
-    for (let c = first; c <= last && si < n; c++) { let o = coff[c - 1]; for (let k = 0; k < spc && si < n; k++) { offs[si] = o; o += sizes[si]; si++; } }
-  }
-  const stts = path(stbl, "stts"), tn = dv.getUint32(stts.s + 4), times = new Float64Array(n);
-  let tt = 0, ix = 0;
-  for (let r = 0; r < tn; r++) { const cnt = dv.getUint32(stts.s + 8 + 8 * r), d = dv.getUint32(stts.s + 12 + 8 * r); for (let k = 0; k < cnt && ix < n; k++) { times[ix++] = tt / scale; tt += d; } }
-  const duration = mdur ? mdur / scale : times[n - 1];
+    return { codec: "opus", sampleRate: 48000, numberOfChannels: u8[d.s + 1], description: oh };
+  } else if (ety === "ac-3" || ety === "ec-3") return { codec: ety, sampleRate: sr || 48000, numberOfChannels: ch || 6 };
+  return null;
+}
+// the samples of a track one by one; neighbouring samples are read together
+async function* mp4Packets(f, x, startAt) {
+  const { n, sizes, offs, times, durs } = x;
   const batch = (i0) => { let j = i0 + 1, end = offs[i0] + sizes[i0]; while (j < n && offs[j] === end && end - offs[i0] < 4e6) { end += sizes[j]; j++; } return { i0, j, a: offs[i0], b: end }; };
-  async function* packets(startAt) {
-    let lo = 0, hi = n - 1, r = 0; while (lo <= hi) { const m = (lo + hi) >> 1; if (times[m] <= startAt) { r = m; lo = m + 1; } else hi = m - 1; }
-    let c = batch(Math.max(0, r - 6)), cp = f.slice(c.a, c.b).arrayBuffer();
-    for (;;) {
-      const nx = c.j < n ? batch(c.j) : null, np = nx ? f.slice(nx.a, nx.b).arrayBuffer() : null; // the next piece is read while this one is decoded
-      const buf = new Uint8Array(await cp);
-      for (let k = c.i0; k < c.j; k++) { const o = offs[k] - c.a; yield { data: buf.subarray(o, o + sizes[k]), ts: times[k], dur: k + 1 < n ? times[k + 1] - times[k] : 0 }; }
-      if (!nx) break; c = nx; cp = np;
-    }
+  let lo = 0, hi = n - 1, r = 0; while (lo <= hi) { const mid = (lo + hi) >> 1; if (times[mid] <= startAt) { r = mid; lo = mid + 1; } else hi = mid - 1; }
+  let c = batch(Math.max(0, r - 6)), cp = f.slice(c.a, c.b).arrayBuffer();
+  for (;;) {
+    const nx = c.j < n ? batch(c.j) : null, np = nx ? f.slice(nx.a, nx.b).arrayBuffer() : null; // the next piece is read while this one is decoded
+    const buf = new Uint8Array(await cp);
+    for (let k = c.i0; k < c.j; k++) { const o = offs[k] - c.a; yield { data: buf.subarray(o, o + sizes[k]), ts: times[k], dur: durs[k] }; }
+    if (!nx) break; c = nx; cp = np;
   }
-  return mkSrc(duration, (s) => decodeStream(cfg, packets(s)));
+}
+async function mp4Source(f) {
+  const m = await mp4Open(f);
+  const sound = m.traks.filter((t) => t.handler === "soun");
+  if (!sound.length) throw finalError("This video has no sound track.");
+  const t = sound.find((x) => x.lang === "eng") || sound[0];
+  const cfg = mp4AudioConfig(m, t);
+  let supported = false;
+  if (cfg) { try { supported = (await AudioDecoder.isConfigSupported(cfg)).supported; } catch (e) {} }
+  if (!supported) {
+    if (/^(ac-3|ec-3|dtsc|dtse|dtsh|dtsl|mlpa)$/.test(t.entry)) throw finalError("The sound of this video is " + (t.entry === "ac-3" ? "Dolby Digital (AC-3)" : t.entry === "ec-3" ? "Dolby Digital Plus (E-AC-3)" : t.entry === "mlpa" ? "Dolby TrueHD" : "DTS") + ", and this browser cannot decode it. Add a subtitle file (.srt) for this video, or convert its sound to AAC.");
+    throw new Error("audio codec not supported");
+  }
+  const x = await mp4Samples(m, t);
+  return mkSrc(x.duration, (s) => decodeStream(cfg, mp4Packets(f, x, s)));
+}
+
+/* text subtitles stored inside an MP4 / MOV file */
+function mp4CueText(kind, d) {
+  const dec = (u) => new TextDecoder(u[0] === 0xfe && u[1] === 0xff ? "utf-16be" : "utf-8").decode(u);
+  if (kind === "wvtt") {
+    const { kids } = mp4Boxes(d.slice().buffer), own = d.slice(), out = [];
+    for (const box of kids(0, own.length)) if (box.t === "vttc") for (const c of kids(box.s, box.e)) if (c.t === "payl") out.push(dec(own.subarray(c.s, c.e)));
+    return out.join(" ");
+  }
+  return d.length > 2 ? dec(d.subarray(2, 2 + ((d[0] << 8) | d[1]))) : "";
+}
+async function mp4SubtitleTracks(f) {
+  const m = await mp4Open(f);
+  const list = m.traks.filter((t) => ["text", "sbtl", "subt"].includes(t.handler) && ["tx3g", "text", "wvtt"].includes(t.entry) && !m.chapters.has(t.id) && /^(eng|und|mul|```|)$/.test(t.lang));
+  list.sort((a, b) => (b.lang === "eng") - (a.lang === "eng"));
+  return list.slice(0, 2).map((t) => ({
+    read: async (onProgress) => {
+      const x = await mp4Samples(m, t), cues = [];
+      let i = 0;
+      for await (const p of mp4Packets(f, x, 0)) {
+        const text = mp4CueText(t.entry, p.data);
+        if (text.trim()) cues.push({ start: p.ts, end: p.ts + (p.dur || 3), text });
+        if (onProgress && !(++i % 50)) onProgress(i / x.n);
+      }
+      return cues;
+    },
+  }));
 }
 
 /* anything else: decode the whole file (only small files) */
 function wholeSource(f) {
-  if (f.size > 90e6) throw new Error("This file is too big to open in one piece on this device. Please use an MP3, M4A or MP4 file (those are read piece by piece), or a smaller file.");
+  if (f.size > 90e6) throw new Error("The sound of this big file could not be read piece by piece on this device. Add a subtitle file (.srt), or convert the video to MP4.");
   const src = mkSrc(0, async function* (s) {
     const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: R16 });
     let buf;
@@ -227,14 +346,26 @@ function wholeSource(f) {
   });
   return src;
 }
+// formats that phone browsers cannot play at all: say so at once instead of failing later
+function unplayableKind(h, name) {
+  const a = (i, j) => String.fromCharCode(...h.subarray(i, j)), ext = (String(name).match(/\.([a-z0-9]+)$/i) || [])[1] || "";
+  if (a(0, 4) === "RIFF" && a(8, 12) === "AVI ") return "AVI";
+  if (h[0] === 0x30 && h[1] === 0x26 && h[2] === 0xb2 && h[3] === 0x75) return /wma/i.test(ext) ? "WMA" : "WMV";
+  if (a(0, 3) === "FLV") return "FLV";
+  if (a(0, 4) === ".RMF") return "RMVB";
+  if (h[0] === 0 && h[1] === 0 && h[2] === 1 && (h[3] === 0xba || h[3] === 0xb3)) return "MPEG";
+  if (h[0] === 0x47 && h.length > 188 && h[188] === 0x47) return "TS";
+  return "";
+}
 async function openAudio(f) {
   const h = new Uint8Array(await f.slice(0, 12).arrayBuffer()), a = (i, j) => String.fromCharCode(...h.subarray(i, j));
   const wc = typeof AudioDecoder !== "undefined" && typeof EncodedAudioChunk !== "undefined";
   try {
     if (a(0, 4) === "RIFF" && a(8, 12) === "WAVE") return await wavSource(f);
+    if (h[0] === 0x1a && h[1] === 0x45 && h[2] === 0xdf && h[3] === 0xa3) return await mkvAudio(f); // MKV and WebM
     if (wc && a(4, 8) === "ftyp") return await mp4Source(f);
     if (wc && (a(0, 3) === "ID3" || (h[0] === 0xff && (h[1] & 0xe0) === 0xe0))) return await mp3Source(f);
-  } catch (e) { console.warn("piece-by-piece reading failed, trying the whole file:", e); }
+  } catch (e) { if (e.final) throw e; console.warn("piece-by-piece reading failed, trying the whole file:", e); }
   return wholeSource(f);
 }
 function wav(f) {

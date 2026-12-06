@@ -59,6 +59,7 @@ const SCHEMA = [
     updated INTEGER NOT NULL,
     PRIMARY KEY(user_id, vkey))`,
 ];
+// Tables added after the first version, and the columns added to the old tables (see MIGRATIONS).
 const SCHEMA2 = [
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS revlog (
@@ -79,6 +80,7 @@ const SCHEMA2 = [
     saved INTEGER NOT NULL DEFAULT 0,
     watch INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user_id, day))`,
+  // Vocabulary: words prepared by the admin (src = seed) and cards made by AI on demand (src = ai).
   `CREATE TABLE IF NOT EXISTS vocab (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     w TEXT NOT NULL,
@@ -99,45 +101,106 @@ const SCHEMA2 = [
     created INTEGER NOT NULL,
     UNIQUE(wl, pos))`,
   `CREATE INDEX IF NOT EXISTS idx_vocab_wl ON vocab(wl)`,
+  // answers of the exercises, per type, for the analysis
+  `CREATE TABLE IF NOT EXISTS pracl (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    ts INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    tot INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_pracl_user ON pracl(user_id, ts)`,
+  // request counters (limits.js)
+  `CREATE TABLE IF NOT EXISTS rate (k TEXT PRIMARY KEY, win INTEGER NOT NULL, n INTEGER NOT NULL)`,
+  // 6-digit codes sent by e-mail (auth.js): one open code per e-mail and purpose
+  `CREATE TABLE IF NOT EXISTS authcodes (
+    email TEXT NOT NULL,
+    purpose TEXT NOT NULL,
+    code TEXT NOT NULL,
+    data TEXT,
+    expires INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL,
+    PRIMARY KEY(email, purpose))`,
   `CREATE TABLE IF NOT EXISTS vai (
     user_id INTEGER NOT NULL,
     day INTEGER NOT NULL,
     n INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY(user_id, day))`,
-  `CREATE TABLE IF NOT EXISTS email_codes (
-    email TEXT NOT NULL,
-    purpose TEXT NOT NULL,
-    salt TEXT NOT NULL,
-    hash TEXT NOT NULL,
-    expires INTEGER NOT NULL,
+  // words removed from the dictionary, so phones can drop them when they update their copy
+  `CREATE TABLE IF NOT EXISTS vdel (id INTEGER NOT NULL, ts INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS idx_vdel_ts ON vdel(ts)`,
+  // words waiting for the AI to write their card (admin panel): st 0 waiting, 1 done, 2 failed twice
+  `CREATE TABLE IF NOT EXISTS wq (
+    word TEXT PRIMARY KEY,
+    rank INTEGER NOT NULL,
+    st INTEGER NOT NULL DEFAULT 0,
     tries INTEGER NOT NULL DEFAULT 0,
-    created INTEGER NOT NULL,
-    PRIMARY KEY(email, purpose))`,
+    list TEXT)`,
+  `CREATE INDEX IF NOT EXISTS idx_wq_st ON wq(st, rank)`,
+  // what the admin (or the admin's AI assistant) changed, with the data needed to undo it
+  `CREATE TABLE IF NOT EXISTS adminlog (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    summary TEXT NOT NULL,
+    undo TEXT NOT NULL,
+    undone INTEGER NOT NULL DEFAULT 0,
+    by_ai INTEGER NOT NULL DEFAULT 0)`,
 ];
+// Every step runs once; the number of finished steps is kept in the meta table.
 const MIGRATIONS = [
-  "ALTER TABLE cards ADD COLUMN state INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN state INTEGER NOT NULL DEFAULT 0", // 0 new, 1 learning, 2 review, 3 relearning
   "ALTER TABLE cards ADD COLUMN step INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE cards ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE cards ADD COLUMN lastat INTEGER NOT NULL DEFAULT 0",
-  "UPDATE cards SET state = CASE WHEN ivl > 0 THEN 2 ELSE 1 END WHERE state = 0 AND reviewed > 0",
+  "UPDATE cards SET state = CASE WHEN ivl > 0 THEN 2 ELSE 1 END WHERE state = 0 AND reviewed > 0", // cards you already studied keep their progress
   "ALTER TABLE users ADD COLUMN goal INTEGER NOT NULL DEFAULT 10",
   "ALTER TABLE videos ADD COLUMN pos REAL NOT NULL DEFAULT 0",
   "ALTER TABLE videos ADD COLUMN dur REAL NOT NULL DEFAULT 0",
   "ALTER TABLE videos ADD COLUMN updated INTEGER NOT NULL DEFAULT 0",
   "UPDATE videos SET updated = created WHERE updated = 0",
-  "ALTER TABLE daily ADD COLUMN prac INTEGER NOT NULL DEFAULT 0",
-  "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1",
-  "ALTER TABLE cards ADD COLUMN buried INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE daily ADD COLUMN prac INTEGER NOT NULL DEFAULT 0", // practice points (exercises)
+  // FSRS: memory stability and difficulty; bury = the study day on which the card is hidden; susp = suspended
+  "ALTER TABLE cards ADD COLUMN stab REAL NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN diff REAL NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN bury INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE cards ADD COLUMN susp INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE decks ADD COLUMN newlim INTEGER NOT NULL DEFAULT 20", // daily limits of the deck
+  "ALTER TABLE decks ADD COLUMN revlim INTEGER NOT NULL DEFAULT 200",
+  "ALTER TABLE revlog ADD COLUMN rid TEXT",                          // id made by the phone: an answer is never saved twice
+  "ALTER TABLE revlog ADD COLUMN ms INTEGER NOT NULL DEFAULT 0",     // time spent on the answer
+  "ALTER TABLE revlog ADD COLUMN prev TEXT",                         // the card before the answer, for Undo
+  "CREATE INDEX IF NOT EXISTS idx_revlog_rid ON revlog(user_id, rid)",
+  "ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0", // the e-mail address was confirmed with a code
+  "ALTER TABLE users ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0",  // blocked by the admin
+  "ALTER TABLE vocab ADD COLUMN upd INTEGER NOT NULL DEFAULT 0",      // when the word was last changed: phones download only what changed
+  "UPDATE vocab SET upd = created WHERE upd = 0",
+  "CREATE INDEX IF NOT EXISTS idx_vocab_upd ON vocab(upd)",
 ];
 let ready = null;
+const SAVE_STEP = "INSERT INTO meta(k,v) VALUES('mig',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v";
+const SCHEMA_TAG = SCHEMA.length + SCHEMA2.length + ":" + MIGRATIONS.length; // changes when a table or a step is added
 async function setup(env) {
+  // An up-to-date database needs only one small query (the free plan limits the queries of one request).
+  try {
+    const t = await env.DB.prepare("SELECT v FROM meta WHERE k = 'tag'").first();
+    if (t && t.v === SCHEMA_TAG) return;
+  } catch (e) { /* a new database: the meta table does not exist yet */ }
   await env.DB.batch(SCHEMA.concat(SCHEMA2).map((s) => env.DB.prepare(s)));
   const row = await env.DB.prepare("SELECT v FROM meta WHERE k = 'mig'").first();
-  for (let i = row ? +row.v : 0; i < MIGRATIONS.length; i++) {
-    try { await env.DB.prepare(MIGRATIONS[i]).run(); }
-    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
-    await env.DB.prepare("INSERT INTO meta(k,v) VALUES('mig',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(String(i + 1)).run();
+  const from = row ? +row.v : 0;
+  if (from < MIGRATIONS.length) {
+    try { // all the new steps together, as one transaction
+      await env.DB.batch(MIGRATIONS.slice(from).map((m) => env.DB.prepare(m)).concat(env.DB.prepare(SAVE_STEP).bind(String(MIGRATIONS.length))));
+    } catch (e) { // something was already there: go step by step
+      for (let i = from; i < MIGRATIONS.length; i++) {
+        try { await env.DB.prepare(MIGRATIONS[i]).run(); }
+        catch (e2) { if (!/duplicate column/i.test(String((e2 && e2.message) || e2))) throw e2; }
+        await env.DB.prepare(SAVE_STEP).bind(String(i + 1)).run();
+      }
+    }
   }
+  await env.DB.prepare("INSERT INTO meta(k,v) VALUES('tag',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(SCHEMA_TAG).run();
 }
 export function init(env) {
   if (!env.DB) throw new HttpError("Database is not connected. Add a D1 binding named DB (see wrangler.jsonc).", 500);
@@ -145,6 +208,7 @@ export function init(env) {
   return ready;
 }
 
+/* ---------- cache (translations and YouTube captions are shared by all users) ---------- */
 export const ck = async (kind, a, b = "") => kind + ":" + (await sha(String(a) + "\n" + b)).slice(0, 40);
 export async function cacheGet(env, keys) {
   const out = {};

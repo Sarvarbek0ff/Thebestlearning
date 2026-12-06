@@ -1,23 +1,25 @@
 "use strict";
 
-/* ================= Home: analysis ================= */
-let ana = null;
-async function loadAna() { if (!token) return; try { ana = await api("/api/analysis"); paintAna(); } catch (e) {} }
+/* ================= Home: the short analysis card (the full analysis is in analysis.js) ================= */
+let ana = null;     // the last 7 days, from the server
+let anaC = {};      // period -> { at, a }: the last answers of the server for the full analysis
+async function loadAna() {
+  if (!token) return;
+  try { ana = await api("/api/analysis?range=week"); anaC.week = { at: Date.now(), a: ana }; paintAna(); } catch (e) {}
+}
 function paintAna() {
   const box = $("ana"), a = ana;
   box.hidden = !a || $("app").hidden || !$("stage").hidden;
   if (box.hidden) return;
-  const tot = a.days.reduce((x, d) => x + d.pts, 0);
-  if (!tot && !a.words) { box.innerHTML = "<h3>Analysis</h3><p class=\"sub\" style=\"margin:6px 0 0\">Your progress will show up here after you learn something today.</p>"; return; }
-  const mx = Math.max(5, ...a.days.map((d) => d.pts)), L = "SMTWTFS", diff = a.week.now - a.week.prev;
-  const c = a.counts, wt = Math.max(1, a.words), seg = (n, col) => (n ? '<i style="width:' + (n / wt) * 100 + "%;background:" + col + '"></i>' : "");
-  const fmx = Math.max(1, ...a.forecast);
-  box.innerHTML = '<div class="anh"><h3>Analysis</h3><span>' + a.week.now + " points this week" + (a.week.prev ? " · " + (diff >= 0 ? "↑ " : "↓ ") + Math.abs(diff) + " vs last week" : "") + "</span></div>"
-    + '<div class="bars" role="img" aria-label="Points per day, last 14 days">' + a.days.map((d, i) => '<i class="' + (d.pts ? "on" : "") + (i === 13 ? " td" : "") + '" style="height:' + Math.max(3, Math.round((d.pts / mx) * 100)) + '%" title="' + d.pts + ' points"></i>').join("") + "</div>"
-    + '<div class="bl">' + a.days.map((d) => "<span>" + L[(d.day + 4) % 7] + "</span>").join("") + "</div>"
-    + '<div class="atl"><div><b>' + (a.retention == null ? "–" : a.retention + "%") + "</b><span>Remembered when reviewing (30 days)</span></div><div><b>" + a.minutes7 + ' min</b><span>Video watched this week</span></div>'
-    + "<div><b>" + a.reviews30 + "</b><span>Cards reviewed (30 days)</span></div><div><b>" + a.words + "</b><span>Words saved</span></div></div>"
-    + (a.words ? '<div class="ast">Your words</div><div class="stg">' + seg(c.new, "#0ea5e9") + seg(c.learning, "#f59e0b") + seg(c.young, "var(--a)") + seg(c.mastered, "var(--ok)") + '</div><div class="leg"><span><u style="background:#0ea5e9"></u>New <b>' + c.new + '</b></span><span><u style="background:#f59e0b"></u>Learning <b>' + c.learning + '</b></span><span><u style="background:var(--a)"></u>Young <b>' + c.young + '</b></span><span><u style="background:var(--ok)"></u>Mastered <b>' + c.mastered + "</b></span></div>" : "")
-    + (a.forecast.some((n) => n) ? '<div class="ast">Cards coming up (next 7 days)</div><div class="fcs">' + a.forecast.map((n, i) => "<div>" + (n ? n : "") + '<i style="height:' + Math.max(2, Math.round((n / fmx) * 44)) + 'px"></i>' + (i ? L[(a.today + i + 4) % 7] : "Today") + "</div>").join("") + "</div>" : "")
-    + (a.weak.length ? '<div class="ast">Words you forget most</div><ul class="weak">' + a.weak.map((w) => "<li><b>" + esc(w.en) + "</b> <span>" + esc(w.uz) + " · " + w.lapses + "×</span></li>").join("") + "</ul>" : "");
+  const D = a.days, pts = D.reduce((x, d) => x + d.pts, 0), L = "SMTWTFS";
+  if (!pts && !a.words) { box.innerHTML = "<h3>Analysis</h3><p class=\"sub\" style=\"margin:6px 0 0\">Your progress will show up here after you learn something today.</p>"; return; }
+  const mx = Math.max(5, ...D.map((d) => d.pts)), diff = pts - a.prev.pts, rv = D.reduce((x, d) => x + d.rv, 0), pass = D.reduce((x, d) => x + d.pass, 0);
+  const mins = Math.round(D.reduce((x, d) => x + d.ms / 60000 + d.w / 60, 0)), ans = D.reduce((x, d) => x + Math.max(d.an, d.rv + d.ln), 0);
+  box.innerHTML = '<div class="anh"><h3>Analysis</h3><span>' + pts + " points this week" + (a.prev.pts ? " · " + (diff >= 0 ? "↑ " : "↓ ") + Math.abs(diff) + " vs last week" : "") + "</span></div>"
+    + '<div class="bars" role="img" aria-label="Points per day, last 7 days">' + D.map((d, i) => '<i class="' + (d.pts ? "on" : "") + (i === D.length - 1 ? " td" : "") + '" style="height:' + Math.max(3, Math.round((d.pts / mx) * 100)) + '%" title="' + d.pts + ' points"></i>').join("") + "</div>"
+    + '<div class="bl">' + D.map((d) => "<span>" + L[(d.d + 4) % 7] + "</span>").join("") + "</div>"
+    + '<div class="atl"><div><b>' + (rv >= 5 ? Math.round((100 * pass) / rv) + "%" : "–") + "</b><span>Remembered when reviewing</span></div><div><b>" + (mins < 60 ? mins + " min" : Math.floor(mins / 60) + " h " + (mins % 60) + " min") + "</b><span>Studying this week</span></div>"
+    + "<div><b>" + ans + "</b><span>Cards answered this week</span></div><div><b>" + a.words + "</b><span>Words saved</span></div></div>"
+    + '<button class="btn alt sm" id="anaopen">Open the full analysis →</button>';
+  $("anaopen").onclick = () => anaOpen("week");
 }

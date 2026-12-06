@@ -14,10 +14,23 @@ function stopUI() { $("stopb").hidden = true; keepAwake(false); }
 $("stopb").onclick = () => { if (job) { job.stop = true; $("stopb").hidden = true; status("Stopping…"); } };
 $("file").onchange = $("afile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startFile(f); };
 
+const NO_PLAY = (kind) => "This video is in " + kind + " format, which phone browsers cannot open. Convert it to MP4 first (in VLC: Media → Convert/Save, or any video converter app), then pick it again.";
+function vnote(t) { const el = $("vnote"); el.hidden = !t; el.textContent = t || ""; }
+player.addEventListener("error", () => {
+  if (!cur || cur.kind !== "file" || !player.getAttribute("src")) return;
+  if (job) job.stop = true;
+  stopUI(); prog(null);
+  status("This browser cannot play this video (its picture or sound format is not supported). Convert it to MP4 and pick it again.", "bad");
+});
+
 async function startFile(f) {
-  resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true;
+  resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true; vnote("");
   const url = URL.createObjectURL(f), key = "file:" + f.name + ":" + f.size;
-  const mine = (cur = { kind: "file", key, yt: null, url }), my = (job = { stop: false, raw: [] });
+  const mine = (cur = { kind: "file", key, yt: null, url, title: f.name }), my = (job = { stop: false, raw: [] });
+  try {
+    const bad = unplayableKind(new Uint8Array(await f.slice(0, 512).arrayBuffer()), f.name);
+    if (bad) { player.removeAttribute("src"); $("closev").hidden = false; stopUI(); return status(NO_PLAY(bad), "bad"); }
+  } catch (e) { status("This file could not be read. Pick it again.", "bad"); return; }
   player.src = url; showStage(); keepCopy(f, key);
   const at = resumeAt(key);
   if (at) player.addEventListener("loadedmetadata", () => { try { player.currentTime = at; } catch (e) {} toast("Continuing from " + fmt(at)); }, { once: true });
@@ -32,12 +45,31 @@ async function startFile(f) {
       if (sv.done && my.raw.length) { stopUI(); await finishVideo(f.name); return; }
     }
     $("stopb").hidden = false; keepAwake(true);
+    if (!my.raw.length) { // 1) subtitles stored inside the video (MKV, WebM, MP4)
+      status("Looking for subtitles inside the video…");
+      let found = null;
+      try { found = await embeddedSubtitles(f, (p) => { if (cur !== mine || my.stop) throw new Error("stopped"); prog(p); }); }
+      catch (e) { if (cur !== mine || my.stop) { prog(null); return; } console.warn("embedded subtitles:", e); }
+      prog(null);
+      if (cur !== mine) return;
+      if (found && found.warn) vnote(found.warn);
+      if (found && found.cues) {
+        my.raw = found.cues; add(found.cues, 0);
+        await api("/api/captions", "PUT", { key, data: JSON.stringify(found.cues), upto: player.duration || 0, total: player.duration || 0, done: true }).catch(() => {});
+        stopUI(); await finishVideo(f.name); toast("Captions taken from the subtitles inside the video ✓");
+        return;
+      }
+      if (found && found.note) toast(found.note + "The AI will listen to the sound instead.");
+    }
+    // 2) a subtitle file (.srt / .vtt) added by the person: the button is shown   3) the AI listens to the sound
+    $("subb").hidden = false;
     status("Preparing audio…");
     await transcribe(f, mine, my, start);
   } catch (err) {
     if (cur !== mine) return;
-    stopUI(); prog(null);
-    status("Could not create captions: " + err.message + (my.raw.length ? " Your progress is saved. Pick the same file again to continue." : ""), "bad");
+    stopUI(); prog(null); if (err.final) vnote("");
+    const limit = /limit for today/.test(err.message);
+    status("Could not create captions: " + err.message + (my.raw.length ? (limit ? " Your progress is saved. After 05:00 pick the same file again to continue, or add a subtitle file below." : " Your progress is saved. Pick the same file again to continue.") : err.final ? "" : limit ? " You can add a subtitle file (.srt or .vtt) below." : ""), "bad");
   }
 }
 
@@ -58,7 +90,7 @@ async function sendChunk(pcm, my) {
 async function transcribe(f, mine, my, start) {
   const src = await openAudio(f), t00 = Date.now(), from = start;
   let pos = start, lastSave = 0;
-  const save = (done) => api("/api/captions", "PUT", { key: mine.key, data: JSON.stringify(my.raw), upto: pos, total: src.duration || 0, done: !!done }).catch(() => {});
+  const save = (done) => my.replaced ? Promise.resolve() : api("/api/captions", "PUT", { key: mine.key, data: JSON.stringify(my.raw), upto: pos, total: src.duration || 0, done: !!done }).catch(() => {});
   const show = () => {
     const tot = src.duration || 0, el = (Date.now() - t00) / 1000, rate = (pos - from) / el;
     if (tot) prog(Math.min(1, pos / tot));
@@ -85,10 +117,12 @@ async function transcribe(f, mine, my, start) {
     }
   } catch (err) {
     if (my.raw.length) await save(false);
+    if (my.replaced) return;
     throw err;
   } finally { try { await gen.return(); } catch (e) {} }
   if (cur !== mine) return;
   stopUI(); prog(null);
+  if (my.replaced) return; // a subtitle file was added: it is already saved
   if (my.stop) { await save(false); status("Stopped at " + fmt(pos) + ". The captions so far are saved. Pick the same file again to continue."); return; }
   if (!my.raw.length) throw new Error("No speech found in this file.");
   pos = src.duration || pos; await save(true); await finishVideo(f.name);

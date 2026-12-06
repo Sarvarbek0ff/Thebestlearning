@@ -57,7 +57,7 @@ async function removeTip() {
   try {
     const j = await api("/api/cards/" + s.saved.id, "DELETE");
     cards = cards.filter((c) => c.nid !== s.saved.nid && c.id !== s.saved.id);
-    stats = j.stats; paintStats(); markSaved(); closeTip();
+    stats = j.stats; paintStats(); markSaved(); closeTip(); saveSnap();
   } catch (err) { tipErr(err.message); }
 }
 
@@ -113,6 +113,14 @@ function openEdit(id) { // the pencil on a flashcard
   $("addm").hidden = false; setTimeout(() => $("addFront").focus(), 80);
 }
 function closeAdd() { addCtx = null; $("addm").hidden = true; }
+function applyEdit(id, front, back, sentence) { // the same change the server makes: both cards of the word
+  const c = findCard(id); if (!c) return;
+  const main = c.dir === 0 ? c.id : c.nid, en = c.dir === 0 ? front : back, uz = c.dir === 0 ? back : front;
+  for (const s of cards) {
+    if (s.id === main) Object.assign(s, { front: en, back: uz, sentence });
+    else if (s.nid === main && s.dir === 1) Object.assign(s, { front: uz, back: en, sentence });
+  }
+}
 $("addx").onclick = closeAdd;
 $("addm").addEventListener("mousedown", (e) => { if (e.target === $("addm")) closeAdd(); });
 $("addm").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeAdd(); });
@@ -134,8 +142,9 @@ $("addf").onsubmit = async (e) => {
   if (addMode === "edit") {
     b.disabled = true;
     try {
-      await api("/api/cards/" + addId, "PUT", { front, back, sentence: $("addSent").value.trim() });
-      cards = (await api("/api/cards")).cards; renderWords(); markSaved(); closeAdd(); toast("Saved ✓");
+      const sentence = $("addSent").value.trim();
+      await api("/api/cards/" + addId, "PUT", { front, back, sentence });
+      applyEdit(addId, front, back, sentence); renderWords(); markSaved(); reviewAfterEdit(); saveSnap(); closeAdd(); toast("Saved ✓");
     } catch (err) { er(err.message); }
     finally { b.disabled = false; }
     return;
@@ -150,7 +159,8 @@ $("addf").onsubmit = async (e) => {
     }
     const sentence = addMode === "tip" ? (addCtx ? addCtx.sentence : "") : $("addSent").value.trim();
     const j = await api("/api/cards", "POST", { deck_id: deckId, type: addT, front, back, sentence });
-    cards = (await api("/api/cards")).cards; stats = j.stats; if (j.today) setToday(j.today);
+    stats = j.stats; if (j.today) setToday(j.today);
+    await reloadCards();
     ls.set("tbl_type", addT); ls.set("tbl_deck", String(deckId));
     paintStats(); bump(); markSaved();
     if (addMode === "manual") { // stay open, like Anki, so several words can be added in a row

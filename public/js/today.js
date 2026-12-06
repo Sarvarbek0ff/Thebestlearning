@@ -2,6 +2,9 @@
 
 /* ================= swipe left / right between Videos, My words and Profile (like Telegram) ================= */
 const TABS = ["videos", "words", "vocab", "profile"];
+// for the swipes the Vocabulary page is two pages: Search and Categories
+const PAGES = ["videos", "words", "search", "cats", "profile"];
+const curPage = () => { const t = curTab(); return t === "vocab" ? (V.mode === "cats" ? "cats" : "search") : t; };
 const curTab = () => { const v = document.querySelector(".view.cur"); return v ? v.id.slice(2) : "videos"; };
 function nav(v) {
   const from = TABS.indexOf(curTab()), to = TABS.indexOf(v);
@@ -21,23 +24,26 @@ document.addEventListener("touchend", (e) => {
   if (!sw) return;
   const p = e.changedTouches[0], dx = p.clientX - sw.x, dy = p.clientY - sw.y, s0 = sw; sw = null;
   if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - s0.t > 700) return;
-  const n = TABS.indexOf(curTab()) + (dx < 0 ? 1 : -1);
-  if (n >= 0 && n < TABS.length) nav(TABS[n]);
+  if (curTab() === "vocab") { // inside a list or a word card the swipe to the right goes back first
+    if (dx > 0 && vocBack()) return;
+    if (dx < 0 && (V.cat || V.open)) return;
+  }
+  const n = PAGES.indexOf(curPage()) + (dx < 0 ? 1 : -1);
+  if (n < 0 || n >= PAGES.length) return;
+  if (PAGES[n] === "search" || PAGES[n] === "cats") vocShow(PAGES[n]); else nav(PAGES[n]);
 }, { passive: true });
 document.addEventListener("touchcancel", () => { sw = null; }, { passive: true });
 
 /* ================= today: daily goal, streak, cards due ================= */
 const DAYMS = 864e5;
 const pts = (t) => t.ans + t.saved + Math.floor(t.watch / 60) + (t.prac || 0); // 1 point = a card answered, a word saved, a minute of video, or a correct practice answer
-const dayEnd = () => { let e = tdy ? tdy.start + DAYMS : Date.now() + DAYMS; while (e <= Date.now()) e += DAYMS; return e; }; // when the study day ends (04:00)
-function dueCounts(list) { // how many cards a study session would show, with the daily limits applied (like Anki)
-  const now = Date.now(), end = dayEnd(), t = tdy;
-  let n = 0, l = 0, r = 0;
-  for (const c of list) { if (c.st === 0) n++; else if (c.st === 2) { if (c.due < end) r++; } else if (c.due <= now) l++; }
-  n = Math.min(n, t ? Math.max(0, t.newMax - t.newc) : n); r = Math.min(r, t ? Math.max(0, t.revMax - t.revc) : r);
+const dayEnd = () => { let e = tdy ? tdy.start + DAYMS : nowMs() + DAYMS; while (e <= nowMs()) e += DAYMS; return e; }; // when the study day ends (04:00)
+function dueCounts(list) { // how many cards a study session would show (daily limits and one card per word, see review.js)
+  const q = buildQueue(list), n = q.N.length, l = q.L.length, r = q.R.length;
   return { n, l, r, total: n + l + r };
 }
 function paintToday() {
+  if (tdy && nowMs() >= tdy.start + DAYMS) tdy = rollDay(tdy);
   const t = tdy, chip = $("stk");
   chip.hidden = !t; $("tday").hidden = !t || !$("stage").hidden;
   if (!t) return;
@@ -179,7 +185,7 @@ setInterval(() => {
 }, 1000);
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") flush(true);
-  else if (tdy && Date.now() >= tdy.start + DAYMS) refreshToday(); // a new study day started while the page was open
+  else if (tdy && nowMs() >= tdy.start + DAYMS) refreshToday(); // a new study day started while the page was open
 });
 addEventListener("pagehide", () => flush(true));
 
