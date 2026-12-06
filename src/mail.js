@@ -5,7 +5,7 @@ export const mailOn = (env) => !!env.RESEND_API_KEY; // without RESEND_API_KEY t
 const WHY = { signup: "finish creating your account", reset: "reset your password", verify: "confirm your email address" };
 
 export async function sendCode(env, email, code, purpose) {
-  const from = env.MAIL_FROM || "TheBestLearning <noreply@thebestlearning.uz>";
+  const from = env.MAIL_FROM || env.EMAIL_FROM || "TheBestLearning <noreply@thebestlearning.uz>";
   const why = WHY[purpose] || WHY.verify;
   const text = "Your TheBestLearning code is " + code + "\n\nEnter it to " + why + ". It works for 10 minutes.\nIf you did not ask for this, you can ignore this email.";
   const html = '<div style="font-family:system-ui,Segoe UI,Arial,sans-serif;max-width:420px;margin:0 auto;padding:24px;color:#14213d">'
