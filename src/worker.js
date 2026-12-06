@@ -1,5 +1,5 @@
 /* TheBestLearning – router: every request starts here */
-import { analysis } from "./analysis.js";
+import { analysis } from "./analytics.js";
 import { adminApi } from "./admin.js";
 import { publicInfo, setting } from "./settings.js";
 import { authConfig, authUser, forgot, googleLogin, login, register, resetPassword, verifyCheck, verifySend, verifySignup } from "./auth.js";
