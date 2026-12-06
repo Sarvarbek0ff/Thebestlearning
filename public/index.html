@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b6ef5">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="TheBestLearning">
+<title>TheBestLearning</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="land">
+
+<header id="top">
+  <button class="logo" id="logo" aria-label="TheBestLearning home"><span class="lg">T</span><b>TheBestLearning</b></button>
+  <div id="topr">
+    <button id="stk" hidden title="Daily streak"><span>🔥</span><b id="sk">0</b></button>
+    <button id="pill" hidden title="My words"><span>📚</span><b id="pc">0</b><span class="plus">+1</span></button>
+    <button class="lnk" id="tlog">Log in</button>
+  </div>
+</header>
+
+<!-- ============ LANDING ============ -->
+<section id="landing">
+  <video id="bgv" autoplay muted loop playsinline preload="auto" hidden></video>
+  <div id="demo" aria-hidden="true"><div class="fake"></div><div id="dl"></div></div>
+  <div class="shade"></div>
+  <div class="hero">
+    <h1>Learn English from real videos, word by word.</h1>
+    <div class="cta">
+      <button class="btn" id="cs">Get started free</button>
+      <div class="orl">or</div>
+      <button class="btn alt" id="cl">Log in</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AUTH ============ -->
+<div class="modal" id="authm" hidden>
+  <form class="card" id="af" novalidate>
+    <button type="button" class="cx" id="ac" aria-label="Close">×</button>
+    <h2 id="at">Welcome back</h2>
+    <p class="sub" id="asub">Log in to continue learning.</p>
+    <div class="tabs"><button type="button" id="tl" class="on">Log in</button><button type="button" id="ts">Sign up</button></div>
+    <div class="f">
+      <input id="nm" name="name" type="text" placeholder="Your name" autocomplete="name" hidden>
+      <input id="em" name="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none">
+      <div class="pw" id="pwbox"><input id="pw" name="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+    </div>
+    <button type="button" class="lnk2" id="fg" hidden>Forgot password?</button>
+    <p id="err" role="alert"></p>
+    <button class="btn" id="go" type="submit">Log in</button>
+    <div id="gbox" hidden><div class="orl"><span>or</span></div><div id="gbtn"></div></div>
+  </form>
+  <form class="card" id="cf" novalidate hidden>
+    <button type="button" class="cx" id="cc" aria-label="Close">×</button>
+    <h2 id="ct">Check your email</h2>
+    <p class="sub" id="csub"></p>
+    <div class="f">
+      <input id="ccode" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
+      <div class="pw" id="cpwbox" hidden><input id="cpw" type="password" placeholder="New password (6+ characters)" autocomplete="new-password"><button type="button" id="ceye">Show</button></div>
+    </div>
+    <p id="cerr" class="ferr" role="alert"></p>
+    <button class="btn" id="cgo" type="submit">Confirm</button>
+    <div class="clinks"><button type="button" class="lnk2" id="cresend">Send the code again</button><button type="button" class="lnk2" id="cback">Back</button></div>
+  </form>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" hidden>
+  <main>
+    <p id="offbar" hidden></p>
+    <div id="annc" hidden><span id="anct"></span><button id="ancx" aria-label="Close">✕</button></div>
+    <section class="view cur" id="v-videos"><div class="in">
+      <div class="top2">
+        <div class="card inst" id="instb" hidden><div class="ti"><b>Install the app</b><span>Open TheBestLearning like a normal app from your home screen.</span></div><button class="btn sm" id="instgo">Install</button><button class="x" id="instx" aria-label="Hide">✕</button></div>
+        <div class="card tday" id="tday" hidden>
+          <div class="ring" id="ring"><svg viewBox="0 0 44 44"><circle class="rb" cx="22" cy="22" r="18"/><circle class="rf" id="rf" cx="22" cy="22" r="18"/></svg><b id="rn">0</b></div>
+          <div class="ti"><b id="rt">Daily goal</b><span id="rs"></span></div>
+          <button class="btn sm" id="trv" hidden>Review</button>
+        </div>
+        <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
+        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your gallery</span></div><input id="file" type="file" accept="video/*" hidden></label>
+        <label class="up2" hidden>🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
+        <p id="status"></p>
+        <div id="prog" hidden><i></i></div>
+        <button class="mini" id="stopb" hidden>■ Stop</button>
+        <p class="hint" id="vnote" hidden></p>
+        <label class="up2" id="subb" hidden>📄 Have a subtitle file? Add it (.srt, .vtt, .ass)<input id="sfile" type="file" accept=".srt,.vtt,.ass,.ssa,.txt,text/*" hidden></label>
+        <button class="mini" id="closev" hidden>✕ Close video</button>
+        <p class="hint" id="savest" hidden></p>
+        <input id="rfile" type="file" accept="video/*,audio/*" hidden>
+        <div class="card" id="paste" hidden>
+          <b>Paste the transcript</b>
+          <p>On YouTube open the video, tap “…more”, then “Show transcript”. Copy all the text, paste it here and press the button. You can also choose a .srt or .vtt file.</p>
+          <textarea id="ptxt" placeholder="0:00&#10;Hello everyone…"></textarea>
+          <div class="link" style="margin:0"><button class="btn" id="pgo">Use this transcript</button><label class="up2" style="margin:0;flex:none;padding:0 14px">📄 File<input id="pfile" type="file" accept=".srt,.vtt,.ass,.ssa,.txt,text/*" hidden></label></div>
+          <details><summary>Why did it fail?</summary><p id="preason"></p></details>
+        </div>
+      </div>
+      <div id="cont" hidden><h3>Continue watching</h3><div id="contl" class="cont"></div></div>
+      <div class="card" id="ana" hidden></div>
+      <div id="stage" hidden>
+        <div class="left">
+          <div id="vwrap">
+            <video id="player" playsinline></video>
+            <div id="ytbox" hidden></div>
+            <div id="bar"><button id="pp" aria-label="Play or pause">▶</button><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Seek"><span id="tmx">0:00 / 0:00</span></div>
+            <button id="fsb" aria-label="Fullscreen with captions">⛶</button>
+          </div>
+        </div>
+        <div class="card" id="transcript"></div>
+      </div>
+    </div></section>
+
+    <section class="view" id="v-words"><div class="wide" id="wbody"></div></section>
+
+    <section class="view" id="v-vocab"><div class="vin">
+      <div class="vsg"><button id="vsS" class="on">🔍 Search</button><button id="vsC">▦ Categories</button></div>
+      <div id="vbody"></div>
+      <p class="vattr" id="vattr" hidden></p>
+      <div id="selbar" hidden><button class="btn alt" id="vselclr">Clear</button><button class="btn" id="vseladd" disabled>Tick the words you want</button></div>
+      <div id="sbar"><div class="sbx"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input id="vq" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Search English or Uzbek" aria-label="Search the dictionary"><button id="vqx" aria-label="Clear" hidden>×</button></div></div>
+    </div></section>
+
+    <section class="view" id="v-profile"><div class="in">
+      <div class="ban"></div>
+      <div class="me"><div class="av" id="av"></div><h2 id="pn"></h2><p id="pe"></p></div>
+      <div class="stats">
+        <div class="card"><b id="s1">0</b><span>Words saved</span></div>
+        <div class="card"><b id="s2">0</b><span>Videos captioned</span></div>
+        <div class="card"><b id="s3">0</b><span>Day streak 🔥</span></div>
+        <div class="card"><b id="s4">0</b><span>Best streak</span></div>
+      </div>
+      <div class="card" style="margin-bottom:18px"><b>Daily goal</b><p class="sub" style="margin:2px 0 0">1 point = 1 card reviewed, 1 word saved, 1 minute of video, or 1 correct practice answer (up to 10 a day). Any point keeps your streak alive; the goal is your daily target.</p><div class="gl" id="gl"></div></div>
+      <div class="card" id="vadm" style="margin-bottom:18px" hidden><b>Vocabulary admin</b><p class="sub" id="vadt" style="margin:2px 0 10px"></p><input type="file" id="vadf" accept=".json,application/json" hidden><button class="btn sm" id="vadb">Upload vocab.json</button> <a class="btn sm alt" href="/admin" style="text-decoration:none;margin-top:8px">Admin panel →</a><p class="hint" id="vadp" style="margin:8px 0 0"></p></div>
+      <div class="card" id="instc" style="margin-bottom:18px" hidden><b>Install as an app</b><p class="sub" id="instt" style="margin:2px 0 10px"></p><button class="btn sm" id="instbtn" hidden>Install</button></div>
+      <div class="card" id="svc" style="margin-bottom:18px" hidden><b>Videos saved on this phone</b><p class="sub" id="svt" style="margin:2px 0 0"></p><div class="sv" id="svl"></div></div>
+      <button class="btn alt" id="out">Sign out</button>
+    </div></section>
+  </main>
+  <nav id="nav">
+    <button class="on" data-v="videos"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
+    <button data-v="words"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14l-4-3H6a2 2 0 0 1-2-2z"/></svg>My words<span class="nb" id="nb" hidden>0</span></button>
+    <button data-v="vocab"><svg viewBox="0 0 24 24"><path d="M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-3a3 3 0 0 0-3 3"/><path d="M20 4v14h-6"/></svg>Vocabulary</button>
+    <button data-v="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile</button>
+  </nav>
+</div>
+
+<div id="tip" role="dialog" aria-label="Word meaning"></div>
+<div class="modal" id="anam" hidden>
+  <div class="card an" id="anc" role="dialog" aria-modal="true" aria-labelledby="ant">
+    <div class="anst">
+      <div class="anhd"><h2 id="ant">Analysis</h2><button class="x" id="anx" aria-label="Close">✕</button></div>
+      <div class="achips" role="tablist" aria-label="Period"><button role="tab" data-r="week">Week</button><button role="tab" data-r="month">Month</button><button role="tab" data-r="year">Year</button></div>
+      <div class="anp" id="anp"></div>
+    </div>
+    <div id="anb"></div>
+  </div>
+  <div id="antip" role="tooltip" hidden></div>
+</div>
+<div class="modal" id="rvm" hidden><div class="card rv" id="rv"></div></div>
+<div class="modal" id="optm" hidden>
+  <form class="card" id="optf" novalidate>
+    <button type="button" class="cx" id="optx" aria-label="Close">×</button>
+    <h2>Daily limits</h2>
+    <p class="sub" id="optt"></p>
+    <label class="lb">New words per day <input id="optn" type="number" min="0" max="500" inputmode="numeric"></label>
+    <label class="lb" style="margin-top:10px">Reviews per day <input id="optr" type="number" min="0" max="5000" inputmode="numeric"></label>
+    <p class="hint" style="margin:10px 0">These limits are for this deck only. 10–20 new words a day is a comfortable pace.</p>
+    <p id="opte" class="ferr" role="alert"></p>
+    <button class="btn" id="optok" type="submit">Save</button>
+  </form>
+</div>
+<div class="modal" id="bulkm" hidden>
+  <form class="card" id="bulkf" novalidate>
+    <button type="button" class="cx" id="bulkx" aria-label="Close">×</button>
+    <h2 id="bulkt">Add words</h2>
+    <p class="sub" id="bulks"></p>
+    <div class="lb">Type
+      <div class="seg2" id="bulkType"><button type="button" data-t="basic" class="on">EN → UZ</button><button type="button" data-t="rev">EN ⇄ UZ</button></div>
+      <p class="hint">⇄ also asks the Uzbek word first.</p>
+    </div>
+    <label class="lb" style="margin-top:10px">Deck <select id="bulkDeck"></select></label>
+    <input id="bulkDeckNew" type="text" maxlength="40" placeholder="Deck name" autocomplete="off" style="margin-top:8px" hidden>
+    <p class="hint" style="margin:10px 0">Words you already saved are skipped. Adding many words at once gives no points (a word you add by hand gives 1). You will not get all of them at once: each deck shows only its daily number of new words (20 by default).</p>
+    <p id="bulke" class="ferr" role="alert"></p>
+    <button class="btn" id="bulkok" type="submit">Add</button>
+  </form>
+</div>
+<div class="modal" id="prm" hidden><div class="card pr" id="pr"></div></div>
+<div class="modal" id="addm" hidden>
+  <form class="card" id="addf" novalidate>
+    <div class="ah"><button type="button" id="addx" aria-label="Back">←</button><span id="addTitle">Add</span><button type="submit" id="addok" aria-label="Save card">✓</button></div>
+    <div class="ab">
+      <div class="lb" id="addTypeBox">Type
+        <div class="seg2" id="addType"><button type="button" data-t="basic" class="on">EN → UZ</button><button type="button" data-t="rev">EN ⇄ UZ</button></div>
+        <p class="hint">⇄ also asks the Uzbek word first.</p>
+      </div>
+      <label class="lb" id="addDeckBox">Deck <select id="addDeck"></select></label>
+      <input id="addDeckNew" type="text" maxlength="40" placeholder="New deck name (e.g. Songs)" autocomplete="off" hidden>
+      <label class="lb"><span id="addFl">Front</span> <input id="addFront" type="text" maxlength="80" autocomplete="off" autocapitalize="none"></label>
+      <label class="lb"><span id="addBl">Back</span> <span class="bk"><input id="addBack" type="text" maxlength="120" autocomplete="off"><button type="button" id="addTr" aria-label="Translate" hidden>✨</button></span></label>
+      <label class="lb" id="addSentBox" hidden>Example sentence (optional) <input id="addSent" type="text" maxlength="200" autocomplete="off"></label>
+      <p class="ctx" id="addCtx"></p>
+      <p id="adderr" role="alert"></p>
+    </div>
+  </form>
+</div>
+<div id="toast"></div>
+
+<script>/* if one of the files below does not load (weak internet), say so instead of leaving a half-working page */
+addEventListener("error", function (e) { var s = e.target; if (s && s.tagName === "SCRIPT" && (s.getAttribute("src") || "").indexOf("/js/") === 0) { var t = document.getElementById("toast"); if (t) { t.textContent = "The page did not load fully. Please reload."; t.classList.add("on"); } } }, true);
+</script>
+<script src="/js/core.js"></script>
+<script src="/js/fsrs.js"></script>
+<script src="/js/offline.js"></script>
+<script src="/js/account.js"></script>
+<script src="/js/player.js"></script>
+<script src="/js/upload.js"></script>
+<script src="/js/audio.js"></script>
+<script src="/js/mkv.js"></script>
+<script src="/js/subs.js"></script>
+<script src="/js/captions.js"></script>
+<script src="/js/tip.js"></script>
+<script src="/js/words.js"></script>
+<script src="/js/review.js"></script>
+<script src="/js/today.js"></script>
+<script src="/js/home.js"></script>
+<script src="/js/analysis.js"></script>
+<script src="/js/practice.js"></script>
+<script src="/js/install.js"></script>
+<script src="/js/vocab.js"></script>
+<script src="/js/boot.js"></script>
+</body>
+</html>
