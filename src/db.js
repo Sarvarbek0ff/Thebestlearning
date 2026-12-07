@@ -179,7 +179,26 @@ const MIGRATIONS = [
 ];
 let ready = null;
 const SAVE_STEP = "INSERT INTO meta(k,v) VALUES('mig',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v";
-const SCHEMA_TAG = SCHEMA.length + SCHEMA2.length + ":" + MIGRATIONS.length; // changes when a table or a step is added
+const SCHEMA_TAG = SCHEMA.length + SCHEMA2.length + ":" + MIGRATIONS.length + "r"; // changes when a table or a step is added
+// The step counter can be wrong (an older version of the code counted differently): look at the real columns and add what is missing.
+const ADD_RE = /^ALTER TABLE (\w+) ADD COLUMN (\w+)/;
+async function repair(env) {
+  const adds = MIGRATIONS.map((m) => m.match(ADD_RE)).filter(Boolean), tables = [...new Set(adds.map((a) => a[1]))];
+  const rs = await env.DB.batch(tables.map((t) => env.DB.prepare("SELECT name FROM pragma_table_info('" + t + "')")));
+  const have = {};
+  tables.forEach((t, i) => { have[t] = new Set(((rs[i] && rs[i].results) || []).map((r) => r.name)); });
+  const added = new Set();
+  for (const m of MIGRATIONS) {
+    const a = m.match(ADD_RE);
+    if (!a || !have[a[1]].size || have[a[1]].has(a[2])) continue;
+    try { await env.DB.prepare(m).run(); added.add(a[2]); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) throw e; }
+  }
+  if (added.has("state")) await env.DB.prepare(MIGRATIONS.find((m) => m.startsWith("UPDATE cards SET state"))).run();
+  if (added.has("updated")) await env.DB.prepare("UPDATE videos SET updated = created WHERE updated = 0").run();
+  if (added.has("upd")) await env.DB.prepare("UPDATE vocab SET upd = created WHERE upd = 0").run();
+  for (const m of MIGRATIONS) if (m.startsWith("CREATE INDEX")) await env.DB.prepare(m).run();
+}
 async function setup(env) {
   // An up-to-date database needs only one small query (the free plan limits the queries of one request).
   try {
@@ -200,6 +219,7 @@ async function setup(env) {
       }
     }
   }
+  await repair(env);
   await env.DB.prepare("INSERT INTO meta(k,v) VALUES('tag',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(SCHEMA_TAG).run();
 }
 export function init(env) {
