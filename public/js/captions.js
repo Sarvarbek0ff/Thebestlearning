@@ -56,7 +56,10 @@ let showUz = ls.get("tbl_uz") !== "0";
 function paintUzBtn() {
   const b = $("uztog"), tr = $("transcript");
   if (tr) tr.classList.toggle("no-uz", !showUz);
-  if (b) { b.classList.toggle("on", showUz); b.title = showUz ? "Hide Uzbek translation" : "Show Uzbek translation"; }
+  if (b) {
+    b.classList.toggle("on", showUz);
+    b.textContent = showUz ? "UZ tarjima: ON" : "UZ tarjima: OFF";
+  }
 }
 paintUzBtn();
 if ($("uztog")) $("uztog").onclick = () => {

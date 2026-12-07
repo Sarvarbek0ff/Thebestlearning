@@ -544,7 +544,12 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .pbtn b{font-size:.92rem;color:var(--ink)}
 .pbtn small{font-size:.76rem;color:var(--muted)}
 
+
 /* ---------- Toggle Uzbek translation under captions ---------- */
+#transcript-box{display:flex;flex-direction:column;padding:0;overflow:hidden}
+#capbar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02)}
+#capbar span{font-size:.8rem;color:var(--muted);font-weight:600}
+#transcript-box #transcript{border:none;border-radius:0;box-shadow:none;flex:1;min-height:0}
 #transcript.no-uz .uz{display:none}
-#uztog{background:rgba(255,255,255,.12);color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:3px 8px;font-size:.75rem;font-weight:700;cursor:pointer;line-height:1.2}
+#uztog{background:rgba(255,255,255,.08);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:.78rem;font-weight:700;cursor:pointer}
 #uztog.on{background:var(--a);color:#fff;border-color:var(--a)}
