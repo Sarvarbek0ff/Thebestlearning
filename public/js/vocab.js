@@ -106,7 +106,7 @@ function vocGroupsHTML() {
   const n = (t) => V.cnt[t] || 0;
   let h = "";
   const lv = LV.filter((x) => n("lv_" + x[0].toLowerCase()));
-  if (lv.length) h += '<div class="vh4">Levels (CEFR)</div><div class="vlv">' + lv.map((x) => '<button data-cat="lv_' + x[0].toLowerCase() + '" style="background:linear-gradient(135deg,' + x[2] + ')"><b>' + x[0] + "</b><small>" + x[1] + "</small><i>" + vwd(n("lv_" + x[0].toLowerCase())) + "</i></button>").join("") + "</div>";
+  if (lv.length) h += '<div class="vh4">Levels</div><div class="vlv">' + lv.map((x) => '<button data-cat="lv_' + x[0].toLowerCase() + '" style="background:linear-gradient(135deg,' + x[2] + ')"><b>' + x[0] + "</b><small>" + x[1] + "</small><i>" + vwd(n("lv_" + x[0].toLowerCase())) + "</i></button>").join("") + "</div>";
   for (const g of VG) {
     const its = g.it.filter((c) => n(c[0])); if (!its.length) continue;
     h += '<div class="vh4">' + g.t + '</div><div class="' + g.c + '">' + its.map((c) => '<button data-cat="' + c[0] + '"><em>' + c[1] + "</em><span>" + esc(c[2]) + "<small>" + vwd(n(c[0])) + "</small></span></button>").join("") + "</div>";
