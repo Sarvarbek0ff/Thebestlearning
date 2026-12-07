@@ -521,3 +521,5 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 #annc span{flex:1;min-width:0;overflow-wrap:anywhere}
 #annc button{flex:none;width:28px;height:28px;border-radius:50%;color:#fff;background:rgba(255,255,255,.2)}
 .vattr{margin:18px 0 90px;font-size:.72rem;color:var(--muted);line-height:1.45;text-align:center}
+
+#svc{display:none!important}

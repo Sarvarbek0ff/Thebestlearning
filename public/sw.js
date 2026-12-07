@@ -1,4 +1,4 @@
-const V = "tbl-v9";
+const V = "tbl-v10";
 const SHELL = [
   "/",
   "/style.css",
