@@ -9,6 +9,18 @@ const ICONS = {
   '/apple-touch-icon.png': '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',
 };
 
+// pwa.js — manifest, service worker va ikonkalar bitta faylda.
+// worker.js shunday chaqiradi: pwaResponse(pathname). Shu exportni o'chirmang.
+// handlePwa(request) ham qoladi, ikkalasi bir xil javob beradi.
+
+const ICONS = {
+  // SHU YERGA o'zingizdagi 4 ta qatorni qo'ying:
+  // '/icon-192.png': '...',
+  // '/icon-512.png': '...',
+  // '/icon-maskable-512.png': '...',
+  // '/apple-touch-icon.png': '...',
+};
+
 const MANIFEST = {
   id: '/',
   name: 'TheBestLearning',
@@ -17,8 +29,9 @@ const MANIFEST = {
   start_url: '/',
   scope: '/',
   display: 'standalone',
-  background_color: '#0b1020',
-  theme_color: '#0b1020',
+  display_override: ['standalone', 'minimal-ui'],
+  background_color: '#3b6ef5',
+  theme_color: '#3b6ef5',
   categories: ['education'],
   prefer_related_applications: false,
   icons: [
@@ -28,48 +41,34 @@ const MANIFEST = {
   ],
 };
 
-// Service worker. Faqat sahifa (navigation) so'rovlariga tegadi: internet bor bo'lsa
-// har doim yangisini oladi, internet yo'q bo'lsa oxirgi saqlangan bosh sahifani ko'rsatadi.
-// API, video va boshqa so'rovlarga umuman aralashmaydi.
 const SW_JS = `
-var CACHE = 'tbl-shell-v1';
-var SHELL = '/';
-
-self.addEventListener('install', function () {
-  self.skipWaiting();
-});
-
+var CACHE = 'tbl-shell-v6';
+self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(
-        keys
-          .filter(function (k) { return k.indexOf('tbl-shell-') === 0 && k !== CACHE; })
-          .map(function (k) { return caches.delete(k); })
-      );
+      return Promise.all(keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
     }).then(function () { return self.clients.claim(); })
   );
 });
-
 self.addEventListener('fetch', function (event) {
   var req = event.request;
-  if (req.method !== 'GET' || req.mode !== 'navigate') return;
+  if (req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.indexOf('/api/') === 0 || url.pathname.indexOf('/admin') === 0) return;
+  if (req.mode !== 'navigate') return;
   event.respondWith(
     fetch(req).then(function (res) {
-      var isHome = new URL(req.url).pathname === '/';
-      if (res && res.ok && !res.redirected && isHome) {
+      if (res && res.ok && !res.redirected && url.pathname === '/') {
         var copy = res.clone();
-        caches.open(CACHE).then(function (c) { return c.put(SHELL, copy); });
+        caches.open(CACHE).then(function (c) { return c.put('/', copy); });
       }
       return res;
     }).catch(function () {
-      return caches.open(CACHE).then(function (c) {
-        return c.match(SHELL);
-      }).then(function (hit) {
-        return hit || new Response('Offline', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-        });
+      return caches.open(CACHE).then(function (c) { return c.match('/'); }).then(function (hit) {
+        return hit || new Response('Offline', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
       });
     })
   );
@@ -91,16 +90,14 @@ function send(request, body, headers) {
   return new Response(request.method === 'HEAD' ? null : body, { headers });
 }
 
-// worker.js dagi fetch() ning eng boshida chaqiring.
-// Agar so'rov PWA fayllariga tegishli bo'lsa Response qaytaradi, aks holda null.
 export function handlePwa(request) {
-  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (!request || (request.method !== 'GET' && request.method !== 'HEAD')) return null;
   const path = new URL(request.url).pathname;
 
   if (path === '/manifest.webmanifest' || path === '/manifest.json') {
     return send(request, JSON.stringify(MANIFEST), {
       'Content-Type': 'application/manifest+json; charset=utf-8',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'no-cache',
     });
   }
 
@@ -120,4 +117,11 @@ export function handlePwa(request) {
   }
 
   return null;
+}
+
+export function pwaResponse(p) {
+  if (p && typeof p !== 'string') return handlePwa(p);
+  const path = String(p || '/').split('?')[0];
+  const url = 'https://thebestlearning.uz' + (path.startsWith('/') ? path : '/' + path);
+  return handlePwa(new Request(url, { method: 'GET' }));
 }
