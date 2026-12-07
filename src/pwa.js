@@ -12,7 +12,7 @@ const ICONS = {
 const MANIFEST = {
   id: '/',
   name: 'TheBestLearning',
-  short_name: 'TheBestLearning',
+  short_name: 'BestLearning',
   description: 'Learn English from real videos, word by word.',
   start_url: '/',
   scope: '/',
@@ -30,8 +30,13 @@ const MANIFEST = {
 };
 
 const SW_JS = `
-var CACHE = 'tbl-shell-v6';
-self.addEventListener('install', function () { self.skipWaiting(); });
+var CACHE = 'tbl-shell-v7';
+var PRECACHE = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE).then(function (c) { return c.addAll(PRECACHE); }).then(function () { return self.skipWaiting(); })
+  );
+});
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
@@ -62,54 +67,3 @@ self.addEventListener('fetch', function (event) {
   );
 });
 `;
-
-const decoded = {};
-function iconBytes(path) {
-  if (!decoded[path]) {
-    const bin = atob(ICONS[path]);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    decoded[path] = bytes;
-  }
-  return decoded[path];
-}
-
-function send(request, body, headers) {
-  return new Response(request.method === 'HEAD' ? null : body, { headers });
-}
-
-export function handlePwa(request) {
-  if (!request || (request.method !== 'GET' && request.method !== 'HEAD')) return null;
-  const path = new URL(request.url).pathname;
-
-  if (path === '/manifest.webmanifest' || path === '/manifest.json') {
-    return send(request, JSON.stringify(MANIFEST), {
-      'Content-Type': 'application/manifest+json; charset=utf-8',
-      'Cache-Control': 'no-cache',
-    });
-  }
-
-  if (path === '/sw.js') {
-    return send(request, SW_JS, {
-      'Content-Type': 'application/javascript; charset=utf-8',
-      'Cache-Control': 'no-cache',
-      'Service-Worker-Allowed': '/',
-    });
-  }
-
-  if (Object.prototype.hasOwnProperty.call(ICONS, path)) {
-    return send(request, iconBytes(path), {
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=86400',
-    });
-  }
-
-  return null;
-}
-
-export function pwaResponse(p) {
-  if (p && typeof p !== 'string') return handlePwa(p);
-  const path = String(p || '/').split('?')[0];
-  const url = 'https://thebestlearning.uz' + (path.startsWith('/') ? path : '/' + path);
-  return handlePwa(new Request(url, { method: 'GET' }));
-}
