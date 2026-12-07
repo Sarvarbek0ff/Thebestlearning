@@ -12,7 +12,8 @@ const num = (n) => Number(n || 0).toLocaleString("en");
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const dayTxt = (d) => { if (d == null) return "—"; const x = new Date(d * 864e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()] + " " + x.getUTCFullYear(); }; // a study day number -> its calendar date
 const dayShort = (d) => { const x = new Date(d * 864e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()]; };
-const msTxt = (ms) => { const x = new Date(ms + 5 * 36e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()] + " " + x.getUTCFullYear(); }; // a time -> its date in Tashkent
+const msTxt = (ms) => { const x = new Date(ms + 5 * 36e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()] + " " + x.getUTCFullYear(); };
+const msTimeTxt = (ms) => { if (!ms) return "—"; const x = new Date(ms + 5 * 36e5); return x.getUTCDate() + " " + MON[x.getUTCMonth()] + " " + x.getUTCFullYear() + ", " + String(x.getUTCHours()).padStart(2, "0") + ":" + String(x.getUTCMinutes()).padStart(2, "0"); }; // a time -> its date in Tashkent
 const POS = ["noun", "verb", "irregular verb", "adjective", "adverb", "preposition", "conjunction", "pronoun", "determiner", "interjection", "phrasal verb", "idiom", "collocation", "phrase", "verb phrase", "contraction", "proverb"];
 const POS_TAG = { noun: "pos_noun", verb: "pos_verb", "irregular verb": "pos_irr", adjective: "pos_adj", adverb: "pos_advprep", preposition: "pos_advprep", "phrasal verb": "phr_pv", idiom: "phr_idm", collocation: "phr_col", phrase: "phr_phr", "verb phrase": "phr_phr" };
 const POS_TAGS = new Set([...Object.values(POS_TAG), "pos_other"]);
@@ -124,7 +125,7 @@ const SORTS = [["last", "Last active"], ["created", "Newest"], ["p7", "Points, 7
 function userRow(u) {
   return '<div class="u" data-id="' + u.id + '"><div class="n">' + esc(u.name) + (u.admin ? badge("Admin", "ok") : "") + (u.blocked ? badge("Blocked", "bad") : "") + (u.confirmed ? "" : badge("E-mail not confirmed")) + "</div>"
     + '<div class="e">' + esc(u.email) + "</div>"
-    + '<div class="m">Joined <b>' + msTxt(u.created) + "</b><br>Studied: "
+    + '<div class="m">Joined <b>' + msTxt(u.created) + "</b> · Last seen: <b>" + msTimeTxt(u.lastSeen) + "</b><br>Studied: "
     + (u.days ? "<b>" + dayTxt(u.first) + "</b> → <b>" + dayTxt(u.last) + "</b> · " + u.days + " day" + (u.days === 1 ? "" : "s") : "not yet")
     + "<br>Points: 7 days <b>" + num(u.p7) + "</b> · 30 days <b>" + num(u.p30) + "</b> · all time <b>" + num(u.all) + "</b><br>Saved words: <b>" + num(u.words) + "</b></div>"
     + (u.admin ? "" : '<div class="row" style="margin-top:8px"><button class="btn alt sm" data-a="' + (u.blocked ? "unblock" : "block") + '">' + (u.blocked ? "Unblock" : "Block") + '</button><button class="btn alt sm" data-a="delete" style="color:var(--bad)">Delete…</button></div>') + "</div>";

@@ -176,6 +176,7 @@ const MIGRATIONS = [
   "ALTER TABLE vocab ADD COLUMN upd INTEGER NOT NULL DEFAULT 0",      // when the word was last changed: phones download only what changed
   "UPDATE vocab SET upd = created WHERE upd = 0",
   "CREATE INDEX IF NOT EXISTS idx_vocab_upd ON vocab(upd)",
+  "ALTER TABLE users ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0",
 ];
 let ready = null;
 const SAVE_STEP = "INSERT INTO meta(k,v) VALUES('mig',?1) ON CONFLICT(k) DO UPDATE SET v = excluded.v";

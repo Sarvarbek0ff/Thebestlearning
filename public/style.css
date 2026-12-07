@@ -423,8 +423,8 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 /* ---------- Full analysis ---------- */
 :root{--c1:#257de0;--c2:#f47230;--c3:#00b894;--g1:#b3bcd3;--h1:#d6e6fb;--h2:#a4c7f5;--h3:#5b9ce9;--h4:#1f6fd0}
 @media (prefers-color-scheme:dark){:root{--c1:#338ced;--c2:#e76624;--c3:#00a888;--g1:#4d5a80;--h1:#1f3a66;--h2:#265aa3;--h3:#3a7fe0;--h4:#78b0fa}}
-#anam{z-index:75}
-#anc{max-width:560px;padding:0;max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+#anam{z-index:75;display:flex;justify-content:center;align-items:flex-start;padding:12px}
+#anc{width:100%;max-width:560px;min-width:0;margin:auto;padding:0;max-height:calc(100dvh - 24px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
 .anst{position:sticky;top:0;z-index:3;background:var(--card);padding:16px 16px 10px;border-bottom:1px solid var(--line);border-radius:18px 18px 0 0}
 .anhd{display:flex;justify-content:space-between;align-items:center}
 .anhd h2{margin:0;font-size:1.3rem}

@@ -19,7 +19,7 @@ async function usersAgg(env) {
   if (agg && Date.now() - aggAt < 60e3) return agg;
   const today = dayNum(Date.now());
   const [u, d] = await env.DB.batch([
-    env.DB.prepare("SELECT id,name,email,created,verified,blocked FROM users ORDER BY id"),
+    env.DB.prepare("SELECT id,name,email,created,verified,blocked,last_seen FROM users ORDER BY id"),
     env.DB.prepare("SELECT user_id, MIN(day) AS f, MAX(day) AS l, COUNT(*) AS n, SUM(" + PTS + ") AS pa, SUM(CASE WHEN day >= ?1 THEN " + PTS + " ELSE 0 END) AS p30, SUM(CASE WHEN day >= ?2 THEN " + PTS + " ELSE 0 END) AS p7 FROM daily WHERE " + ACTIVE + " GROUP BY user_id").bind(today - 29, today - 6),
   ]);
   const by = new Map((d.results || []).map((r) => [r.user_id, r]));
@@ -27,13 +27,13 @@ async function usersAgg(env) {
   agg = list.map((x, i) => {
     const a = by.get(x.id) || {};
     return { id: x.id, name: x.name, email: x.email, created: x.created, confirmed: !!x.verified, blocked: !!x.blocked, admin: adminEmail ? x.email.toLowerCase() === adminEmail : i === 0,
-      first: a.f ?? null, last: a.l ?? null, days: a.n || 0, all: a.pa || 0, p30: a.p30 || 0, p7: a.p7 || 0 };
+      first: a.f ?? null, last: a.l ?? null, lastSeen: x.last_seen || 0, days: a.n || 0, all: a.pa || 0, p30: a.p30 || 0, p7: a.p7 || 0 };
   });
   aggAt = Date.now();
   return agg;
 }
 
-const SORTS = { last: (a, b) => (b.last ?? -1) - (a.last ?? -1), created: (a, b) => b.created - a.created, p7: (a, b) => b.p7 - a.p7, p30: (a, b) => b.p30 - a.p30, all: (a, b) => b.all - a.all, name: (a, b) => a.name.localeCompare(b.name) };
+const SORTS = { last: (a, b) => (b.lastSeen || 0) - (a.lastSeen || 0) || (b.last ?? -1) - (a.last ?? -1), created: (a, b) => b.created - a.created, p7: (a, b) => b.p7 - a.p7, p30: (a, b) => b.p30 - a.p30, all: (a, b) => b.all - a.all, name: (a, b) => a.name.localeCompare(b.name) };
 async function usersList(env, url) {
   const q = clean(url.searchParams.get("q"), 60).toLowerCase(), sort = SORTS[url.searchParams.get("sort")] || SORTS.last, page = Math.max(0, +url.searchParams.get("page") || 0);
   let list = (await usersAgg(env)).slice();

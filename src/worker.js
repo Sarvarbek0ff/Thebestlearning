@@ -7,7 +7,6 @@ import { CARD_COLS, DECK_COLS, bulkAdd, deckLimits, newDeck, outCard, recentVide
 import { cacheGet, cachePut, init } from "./db.js";
 import { isAdmin, vocabAi, vocabCard, vocabImport, vocabIndex } from "./dictionary.js";
 import { gemini } from "./gemini.js";
-import { pwaResponse } from "./pwa.js";
 import { PRAC_MAX, PRAC_REQ, dayNum } from "./srs.js";
 import { syncReviews } from "./sync.js";
 import { translateLines, translateQuick, translateWordDetails, translateWords } from "./translate.js";
@@ -30,10 +29,9 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, m = req.method;
     if (!p.startsWith("/api/")) {
-      const pwa = pwaResponse(p);
-      if (pwa) return pwa;
-      if (p === "/admin" || p === "/admin/") return env.ASSETS.fetch(new Request(new URL("/admin.html", url))); // (Cloudflare serves /admin by itself; this is for other servers)
-      // Cloudflare serves the files in public/ by itself. Any other address that reaches the Worker shows the main page.
+      if (p === "/admin" || p === "/admin/") return env.ASSETS.fetch(new Request(new URL("/admin.html", url)));
+      const asset = await env.ASSETS.fetch(req);
+      if (asset.status !== 404) return asset;
       return env.ASSETS.fetch(new Request(new URL("/", url)));
     }
     try {

@@ -22,7 +22,12 @@ async function newSession(env, uid) {
 export async function authUser(req, env) {
   const t = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!t) return null;
-  return await env.DB.prepare("SELECT u.id, u.name, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1 AND s.expires > ?2 AND u.blocked = 0").bind(await sha(t), Date.now()).first();
+  const now = Date.now();
+  const u = await env.DB.prepare("SELECT u.id, u.name, u.email, u.verified, u.last_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1 AND s.expires > ?2 AND u.blocked = 0").bind(await sha(t), now).first();
+  if (u && now - (u.last_seen || 0) > 60000) {
+    await env.DB.prepare("UPDATE users SET last_seen = ?1 WHERE id = ?2").bind(now, u.id).run().catch(() => {});
+  }
+  return u;
 }
 const dropSessions = (env, uid) => env.DB.prepare("DELETE FROM sessions WHERE user_id = ?1").bind(uid).run();
 const publicUser = (u) => ({ id: u.id, name: u.name, email: u.email });
