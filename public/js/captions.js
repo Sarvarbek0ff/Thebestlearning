@@ -52,7 +52,24 @@ function drawT() {
 }
 /* Uzbek lines are translated only for the lines you can see (plus a little around them) */
 const trq = []; let trBusy = false, trT = 0;
+let showUz = ls.get("tbl_uz") !== "0";
+function paintUzBtn() {
+  const b = $("uztog"), tr = $("transcript");
+  if (tr) tr.classList.toggle("no-uz", !showUz);
+  if (b) { b.classList.toggle("on", showUz); b.title = showUz ? "Hide Uzbek translation" : "Show Uzbek translation"; }
+}
+paintUzBtn();
+if ($("uztog")) $("uztog").onclick = () => {
+  showUz = !showUz;
+  ls.set("tbl_uz", showUz ? "1" : "0");
+  paintUzBtn();
+  if (showUz && io) {
+    const tr = $("transcript");
+    for (let k = 0; k < segs.length; k++) if (!segs[k].uz && !segs[k].q && tr.children[k]) io.observe(tr.children[k]);
+  }
+};
 function seen(es, o) {
+  if (!showUz) return;
   for (const en of es) if (en.isIntersecting) {
     const g = segs[+en.target.dataset.i]; o.unobserve(en.target);
     if (g && !g.uz && !g.q) { g.q = true; trq.push(g); }
