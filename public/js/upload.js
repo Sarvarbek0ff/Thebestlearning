@@ -16,24 +16,37 @@ $("file").onchange = $("afile").onchange = (e) => { const f = e.target.files[0];
 
 const NO_PLAY = (kind) => "This video is in " + kind + " format, which phone browsers cannot open. Convert it to MP4 first (in VLC: Media → Convert/Save, or any video converter app), then pick it again.";
 function vnote(t) { const el = $("vnote"); el.hidden = !t; el.textContent = t || ""; }
+function enableNoVideoFallback(reason) {
+  if (!cur || cur.kind !== "file" || cur.noVideo) return;
+  cur.noVideo = true;
+  try { player.pause(); } catch (e) {}
+  player.removeAttribute("src");
+  player.hidden = true;
+  vnote(reason || "This browser cannot display this video codec (e.g. MKV/HEVC), so Subtitles & Audio mode is active — tap any word to translate & save.");
+}
 player.addEventListener("error", () => {
   if (!cur || cur.kind !== "file" || !player.getAttribute("src")) return;
-  if (job) job.stop = true;
-  stopUI(); prog(null);
-  status("This browser cannot play this video (its picture or sound format is not supported). Convert it to MP4 and pick it again.", "bad");
+  enableNoVideoFallback();
 });
 
 async function startFile(f) {
   resetStage(); kind = "file"; player.hidden = false; $("ytbox").hidden = true; vnote("");
   const url = URL.createObjectURL(f), key = "file:" + f.name + ":" + f.size;
   const mine = (cur = { kind: "file", key, yt: null, url, title: f.name }), my = (job = { stop: false, raw: [] });
+  let isMkv = false, badKind = "";
   try {
-    const bad = unplayableKind(new Uint8Array(await f.slice(0, 512).arrayBuffer()), f.name);
-    if (bad) { player.removeAttribute("src"); $("closev").hidden = false; stopUI(); return status(NO_PLAY(bad), "bad"); }
+    const head = new Uint8Array(await f.slice(0, 512).arrayBuffer());
+    isMkv = head.length >= 4 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+    badKind = isMkv ? "" : unplayableKind(head, f.name);
   } catch (e) { status("This file could not be read. Pick it again.", "bad"); return; }
-  player.src = url; showStage(); keepCopy(f, key);
+  showStage(); keepCopy(f, key);
+  if (badKind) {
+    enableNoVideoFallback("Format (" + badKind + ") is not supported by phone video player — extracting subtitles/audio instead.");
+  } else {
+    player.src = url;
+  }
   const at = resumeAt(key);
-  if (at) player.addEventListener("loadedmetadata", () => { try { player.currentTime = at; } catch (e) {} toast("Continuing from " + fmt(at)); }, { once: true });
+  if (at) { if (cur.noVideo) { fbSeekTo(at); toast("Continuing from " + fmt(at)); } else player.addEventListener("loadedmetadata", () => { try { player.currentTime = at; } catch (e) {} toast("Continuing from " + fmt(at)); }, { once: true }); }
   try {
     let start = 0;
     status("Looking for saved captions…");
@@ -53,9 +66,9 @@ async function startFile(f) {
       prog(null);
       if (cur !== mine) return;
       if (found && found.warn) vnote(found.warn);
-      if (found && found.cues) {
+      if (found && found.cues) { if (found.cues.length) fbDur = Math.max(fbDur, found.cues[found.cues.length - 1].end);
         my.raw = found.cues; add(found.cues, 0);
-        await api("/api/captions", "PUT", { key, data: JSON.stringify(found.cues), upto: player.duration || 0, total: player.duration || 0, done: true }).catch(() => {});
+        await api("/api/captions", "PUT", { key, data: JSON.stringify(found.cues), upto: (player.duration || (found.cues.length ? found.cues[found.cues.length - 1].end : 0)), total: (player.duration || (found.cues.length ? found.cues[found.cues.length - 1].end : 0)), done: true }).catch(() => {});
         stopUI(); await finishVideo(f.name); toast("Captions taken from the subtitles inside the video ✓");
         return;
       }

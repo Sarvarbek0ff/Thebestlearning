@@ -1,9 +1,20 @@
 "use strict";
 
 /* ================= player ================= */
-const time = () => (kind === "yt" ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : player.currentTime);
-const pauseP = () => { if (kind === "yt") { if (yt && yt.pauseVideo) yt.pauseVideo(); } else player.pause(); };
-const playing = () => (kind === "yt" ? !!(yt && yt.getPlayerState && yt.getPlayerState() === 1) : !player.paused && !player.ended);
+let fbPlay = false, fbPos = 0, fbLast = 0, fbDur = 0;
+const fbNow = () => (fbPlay ? Math.min(fbDur || 1e9, fbPos + (performance.now() - fbLast) / 1000) : fbPos);
+function fbSetPlay(on) {
+  if (on && !fbPlay) { fbLast = performance.now(); fbPlay = true; }
+  else if (!on && fbPlay) { fbPos = fbNow(); fbPlay = false; }
+  if ($("pp")) $("pp").textContent = fbPlay ? "❚❚" : "▶";
+}
+function fbSeekTo(sec) {
+  fbPos = Math.max(0, Math.min(fbDur || 1e9, sec));
+  fbLast = performance.now();
+}
+const time = () => (kind === "yt" ? (yt && yt.getCurrentTime ? yt.getCurrentTime() : 0) : (cur && cur.noVideo ? fbNow() : player.currentTime));
+const pauseP = () => { if (kind === "yt") { if (yt && yt.pauseVideo) yt.pauseVideo(); } else if (cur && cur.noVideo) fbSetPlay(false); else player.pause(); };
+const playing = () => (kind === "yt" ? !!(yt && yt.getPlayerState && yt.getPlayerState() === 1) : (cur && cur.noVideo ? fbPlay : (!player.paused && !player.ended)));
 const ytId = (u) => { const m = u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : /^[A-Za-z0-9_-]{11}$/.test(u.trim()) ? u.trim() : null; };
 const ytApi = () => new Promise((ok, no) => {
   if (window.YT && YT.Player) return ok();
@@ -13,7 +24,7 @@ const ytApi = () => new Promise((ok, no) => {
 function resetStage() {
   flush(true); // save where the previous video stopped
   if (job) job.stop = true; job = null; stopUI(); prog(null); $("paste").hidden = true; $("subb").hidden = true;
-  segs = []; ai = aj = -1; cur = null;
+  fbSetPlay(false); fbPos = 0; fbDur = 0; segs = []; ai = aj = -1; cur = null;
   try { player.pause(); } catch (e) {}
   player.removeAttribute("src"); if (yt && yt.destroy) { try { yt.destroy(); } catch (e) {} } yt = null; $("ytbox").innerHTML = "";
   $("stage").hidden = true; $("closev").hidden = true; exitFs(); status("");
@@ -124,3 +135,27 @@ async function usePasted(text) {
 $("pgo").onclick = () => usePasted($("ptxt").value);
 $("pfile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { const tx = await readTextFile(f); $("ptxt").value = tx.slice(0, 400000); usePasted(tx); } catch (er) { status(er.message, "bad"); } };
 $("sfile").onchange = async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; try { usePasted(await readTextFile(f)); } catch (er) { status(er.message, "bad"); } };
+
+/* Fallback controls when browser cannot render MKV/HEVC video frame */
+setInterval(() => {
+  if (!cur || !cur.noVideo || $("stage").hidden) return;
+  const d = fbDur || (segs.length ? segs[segs.length - 1].end : 0);
+  if (d > fbDur) fbDur = d;
+  const t = fbNow();
+  if (fbPlay && fbDur > 0 && t >= fbDur) { fbPos = fbDur; fbSetPlay(false); }
+  if ($("seek") && fbDur > 0) $("seek").value = String(Math.round((t / fbDur) * 1000));
+  if ($("tmx")) $("tmx").textContent = fmt(t) + " / " + fmt(fbDur);
+}, 250);
+$("pp").addEventListener("click", (e) => {
+  if (!cur || !cur.noVideo) return;
+  e.stopImmediatePropagation();
+  if (fbDur > 0 && fbNow() >= fbDur) fbPos = 0;
+  fbSetPlay(!fbPlay);
+}, true);
+$("seek").addEventListener("input", (e) => {
+  if (!cur || !cur.noVideo) return;
+  e.stopImmediatePropagation();
+  const d = fbDur || (segs.length ? segs[segs.length - 1].end : 0);
+  if (d > 0) fbSeekTo((+$("seek").value / 1000) * d);
+  if ($("tmx")) $("tmx").textContent = fmt(fbNow()) + " / " + fmt(d);
+}, true);

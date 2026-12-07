@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TheBestLearning">
 <title>TheBestLearning</title>
-<link rel="stylesheet" href="/style.css?v=7">
+<link rel="stylesheet" href="/style.css?v=8">
 </head>
 <body class="land">
 
@@ -84,7 +84,7 @@
           <button class="btn sm" id="trv" hidden>Review</button>
         </div>
         <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
-        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your gallery</span></div><input id="file" type="file" accept="video/*" hidden></label>
+        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Gallery or Files (.mp4, .mkv, .avi, .ts…)</span></div><input id="file" type="file" accept="video/*,.mkv,.avi,.ts,.m2ts,.mov,.wmv,.flv,.3gp,video/x-matroska,application/x-matroska" hidden></label>
         <label class="up2" hidden>🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
@@ -245,8 +245,8 @@ addEventListener("error", function (e) { var s = e.target; if (s && s.tagName ==
 <script src="/js/fsrs.js"></script>
 <script src="/js/offline.js"></script>
 <script src="/js/account.js"></script>
-<script src="/js/player.js"></script>
-<script src="/js/upload.js"></script>
+<script src="/js/player.js?v=8"></script>
+<script src="/js/upload.js?v=8"></script>
 <script src="/js/audio.js"></script>
 <script src="/js/mkv.js"></script>
 <script src="/js/subs.js"></script>
