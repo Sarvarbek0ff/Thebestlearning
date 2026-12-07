@@ -12,7 +12,7 @@ async function keepAwake(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && job && !job.stop) keepAwake(true); });
 function stopUI() { $("stopb").hidden = true; keepAwake(false); }
 $("stopb").onclick = () => { if (job) { job.stop = true; $("stopb").hidden = true; status("Stopping…"); } };
-$("file").onchange = $("afile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startFile(f); };
+$("file").onchange = $("afile").onchange = $("mfile").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) startFile(f); };
 
 const NO_PLAY = (kind) => "This video is in " + kind + " format, which phone browsers cannot open. Convert it to MP4 first (in VLC: Media → Convert/Save, or any video converter app), then pick it again.";
 function vnote(t) { const el = $("vnote"); el.hidden = !t; el.textContent = t || ""; }

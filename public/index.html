@@ -84,7 +84,8 @@
           <button class="btn sm" id="trv" hidden>Review</button>
         </div>
         <div class="link"><input id="url" type="url" placeholder="Paste a YouTube link" inputmode="url"><button class="btn" id="goyt">Go</button></div>
-        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Gallery or Files (.mp4, .mkv, .avi, .ts…)</span></div><input id="file" type="file" accept="video/*,.mkv,.avi,.ts,.m2ts,.mov,.wmv,.flv,.3gp,video/x-matroska,application/x-matroska" hidden></label>
+        <label class="up"><div class="ic">⬆</div><div><b>Or upload a video</b><span>Pick an English video from your gallery</span></div><input id="file" type="file" accept="video/*" hidden></label>
+        <label class="up2" id="mkvb">📁 Pick .mkv / VLC video from Files<input id="mfile" type="file" hidden></label>
         <label class="up2" hidden>🎧 Podcast or audio file<input id="afile" type="file" accept="audio/*" hidden></label>
         <p id="status"></p>
         <div id="prog" hidden><i></i></div>
@@ -246,7 +247,7 @@ addEventListener("error", function (e) { var s = e.target; if (s && s.tagName ==
 <script src="/js/offline.js"></script>
 <script src="/js/account.js"></script>
 <script src="/js/player.js?v=8"></script>
-<script src="/js/upload.js?v=8"></script>
+<script src="/js/upload.js?v=9"></script>
 <script src="/js/audio.js"></script>
 <script src="/js/mkv.js"></script>
 <script src="/js/subs.js"></script>
