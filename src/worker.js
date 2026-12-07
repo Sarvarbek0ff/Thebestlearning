@@ -1,3 +1,4 @@
+import { extractWords } from "./scan.js";
 /* TheBestLearning – router: every request starts here */
 import { analysis } from "./analytics.js";
 import { adminApi } from "./admin.js";
@@ -255,6 +256,7 @@ export default {
       if (p === "/api/vocab/add" && m === "POST") {
         await limit(env, "vadd:" + user.id, 40, 86400, "You added many words today already. Try again tomorrow.");
         return json(await bulkAdd(env, user.id, body));
+    if (p === "/api/scan-words" && m === "POST") return json(await extractWords(env, (await needUser(env, req)).id, await body(req)));
       }
       if (p === "/api/vocab/import" && m === "POST") {
         if (!(await isAdmin(env, user))) throw new HttpError("Only the admin can upload words.", 403);

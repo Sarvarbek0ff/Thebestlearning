@@ -9,7 +9,7 @@ const cool = {}; // model -> time until which it is skipped after a 429
 const GEM_THINK = [null, { thinkingLevel: "low" }, { thinkingBudget: 0 }];
 let gemOk = null; // the model + switch that worked last time in this isolate
 
-async function gemCall(env, model, think, system, user, max, ms) {
+async function gemCall(env, model, think, system, user, max, ms, partsIn) {
   const apiKey = String(env.GEMINI_API_KEY || "").trim();
   if (!apiKey) {
     throw Object.assign(
@@ -25,7 +25,7 @@ async function gemCall(env, model, think, system, user, max, ms) {
     r = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: [{ text: user }] }], generationConfig: gc }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ parts: partsIn || [{ text: user }] }], generationConfig: gc }),
       signal: AbortSignal.timeout(ms),
     });
   } catch (e) {
@@ -79,4 +79,23 @@ export async function gemini(env, system, user, max = 1000, ms = 9000) {
     }
   }
   throw err || Object.assign(new Error("The translator is busy. Wait a few seconds and tap again."), { gem: 429 });
+}
+
+export async function geminiVision(env, system, userText, b64, mime = "image/jpeg", max = 2500, ms = 22000) {
+  const parts = [{ text: userText }, { inlineData: { mimeType: mime, data: b64 } }];
+  let err = null;
+  for (const m of GEM_MODELS) {
+    if (cool[m] > Date.now()) continue;
+    for (const t of GEM_THINK) {
+      try { return await gemCall(env, m, t, system, userText, max, ms, parts); }
+      catch (e) {
+        err = e;
+        if (e.gem === 404) break;
+        if (e.gem === 429) { cool[m] = Date.now() + 60000; break; }
+        if (e.gem === 400) continue;
+        throw e;
+      }
+    }
+  }
+  throw err || Object.assign(new Error("AI is busy. Try again in a few seconds."), { gem: 429 });
 }

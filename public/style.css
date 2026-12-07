@@ -523,3 +523,16 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .vattr{margin:18px 0 90px;font-size:.72rem;color:var(--muted);line-height:1.45;text-align:center}
 
 #svc{display:none!important}
+
+/* ---------- Multi-word & Photo Scan Add Modal ---------- */
+.addtabs{grid-template-columns:repeat(3,1fr);margin:10px 0 12px}
+#addBulkTxt{width:100%;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;resize:vertical}
+.bhead{display:flex;align-items:center;justify-content:space-between;margin:12px 0 6px;font-size:.88rem}
+.bchk{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+.blist{display:grid;gap:7px;max-height:42dvh;overflow-y:auto;padding-right:2px}
+.brow{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:7px 9px}
+.brow.off{opacity:.48}
+.bfields{flex:1;min-width:0;display:grid;gap:4px}
+.bfields input{width:100%;box-sizing:border-box;background:transparent;border:none;border-bottom:1px solid var(--line);padding:3px 2px;font-size:.9rem;color:var(--ink);border-radius:0}
+.bfields input.bb{border-bottom:none;color:var(--muted);font-size:.84rem}
+.brm{background:none;border:none;color:var(--muted);font-size:1.15rem;padding:4px 6px;cursor:pointer}

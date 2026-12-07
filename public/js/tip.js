@@ -28,8 +28,6 @@ function openTip(el) {
   say(k);
   if (saved) return;
   const ck = k + "|" + g.text;
-  // Already known (prefetched while the video played) -> instant. Otherwise this ONE word is asked at once
-  // (short answer, fast) while the whole line is fetched in the background; the first answer wins.
   me2.tr = trc[ck] ? Promise.resolve(trc[ck]) : quickWord(k, g, ck);
   me2.tr.then((m) => { if (tipS === me2 && $("tm")) { $("tm").classList.remove("ld"); if (!$("tm").value) $("tm").value = m; } })
     .catch((err) => { if (tipS === me2 && $("tm")) { $("tm").classList.remove("ld"); $("tm").placeholder = "Type the meaning"; tipErr(err.message); } });
@@ -61,8 +59,8 @@ async function removeTip() {
   } catch (err) { tipErr(err.message); }
 }
 
-/* ================= Add screen (like Anki): Type, Deck, Front, Back ================= */
-let addCtx = null, addMode = "tip", addId = 0, addT = "basic";
+/* ================= Add screen: 1 word | 20+ List | Photo ================= */
+let addCtx = null, addMode = "tip", addId = 0, addT = "basic", addTab = "single", batchItems = [];
 const deckName = (id) => { const d = decks.find((x) => x.id === id); return d ? d.name : ""; };
 function fillDecks(sel) {
   const s = $("addDeck");
@@ -74,11 +72,140 @@ function deckSel() { $("addDeckNew").hidden = $("addDeck").value !== "__new" || 
 $("addDeck").onchange = () => { deckSel(); if (!$("addDeckNew").hidden) $("addDeckNew").focus(); };
 function setType(t) { addT = t === "rev" ? "rev" : "basic"; document.querySelectorAll("#addType button").forEach((b) => b.classList.toggle("on", b.dataset.t === addT)); }
 $("addType").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setType(b.dataset.t); });
-function addShow(mode) { // which parts of the dialog are visible: "tip" (from a video), "manual" (typed by hand), "edit"
+
+function setAddTab(tab) {
+  addTab = tab;
+  document.querySelectorAll("#addTabs button").forEach((b) => b.classList.toggle("on", b.dataset.m === tab));
+  const bulk = tab === "list" || tab === "photo";
+  $("addSingle").hidden = bulk;
+  $("addBulkPane").hidden = !bulk;
+  $("addListBox").hidden = tab !== "list";
+  $("addPhotoBox").hidden = tab !== "photo";
+  $("adderr").textContent = "";
+}
+$("addTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setAddTab(b.dataset.m); });
+
+function renderBatch() {
+  const wrap = $("addBatchWrap"), list = $("addBatchList");
+  if (!batchItems.length) { wrap.hidden = true; list.innerHTML = ""; return; }
+  wrap.hidden = false;
+  const sel = batchItems.filter((x) => x.on).length;
+  $("addBatchCnt").textContent = sel + " / " + batchItems.length + " selected";
+  $("addBatchAll").checked = sel > 0 && sel === batchItems.length;
+  list.innerHTML = batchItems.map((x, i) =>
+    '<div class="brow' + (x.on ? "" : " off") + '" data-i="' + i + '">'
+    + '<input type="checkbox" class="bpick"' + (x.on ? " checked" : "") + '>'
+    + '<div class="bfields">'
+      + '<input type="text" class="bf" value="' + esc(x.front) + '" placeholder="English">'
+      + '<input type="text" class="bb" value="' + esc(x.back) + '" placeholder="Uzbek">'
+    + '</div>'
+    + '<button type="button" class="brm" aria-label="Remove">×</button>'
+    + '</div>'
+  ).join("");
+}
+
+$("addBatchAll").onchange = () => {
+  const v = $("addBatchAll").checked;
+  batchItems.forEach((x) => (x.on = v));
+  renderBatch();
+};
+$("addBatchClr").onclick = () => { batchItems = []; $("addBulkTxt").value = ""; $("addPhotoIn").value = ""; renderBatch(); };
+$("addBatchList").addEventListener("input", (e) => {
+  const row = e.target.closest(".brow"); if (!row) return;
+  const it = batchItems[+row.dataset.i]; if (!it) return;
+  if (e.target.classList.contains("bf")) it.front = e.target.value;
+  if (e.target.classList.contains("bb")) it.back = e.target.value;
+});
+$("addBatchList").addEventListener("change", (e) => {
+  if (!e.target.classList.contains("bpick")) return;
+  const row = e.target.closest(".brow"); if (!row) return;
+  batchItems[+row.dataset.i].on = e.target.checked;
+  renderBatch();
+});
+$("addBatchList").addEventListener("click", (e) => {
+  if (!e.target.classList.contains("brm")) return;
+  const row = e.target.closest(".brow"); if (!row) return;
+  batchItems.splice(+row.dataset.i, 1);
+  renderBatch();
+});
+
+function parseLocalLines(raw) {
+  const lines = String(raw || "").split(/\r?\n/).map((l) => l.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean);
+  const out = []; let needAi = false;
+  for (const l of lines.slice(0, 60)) {
+    const m = l.match(/^(.+?)\s*(?:[-–—:=|→]|\t)\s*(.+)$/);
+    if (m && m[1].trim() && m[2].trim()) out.push({ front: m[1].trim(), back: m[2].trim(), sentence: "", on: true });
+    else { out.push({ front: l, back: "", sentence: "", on: true }); needAi = true; }
+  }
+  return { out, needAi };
+}
+
+$("addBulkParse").onclick = async () => {
+  const raw = $("addBulkTxt").value.trim();
+  if (!raw) return $("addBulkTxt").focus();
+  $("adderr").textContent = "";
+  const { out, needAi } = parseLocalLines(raw);
+  if (!needAi && out.length) {
+    batchItems = out;
+    renderBatch();
+    return toast(out.length + " words ready — press ✓ to add all");
+  }
+  const btn = $("addBulkParse"); btn.disabled = true; btn.textContent = "⏳ Translating…";
+  try {
+    const r = await api("/api/scan-words", "POST", { text: raw });
+    batchItems = (r.items || []).map((x) => ({ front: x.front, back: x.back, sentence: x.sentence || "", on: true }));
+    renderBatch();
+    toast(batchItems.length + " words translated — press ✓ to add all");
+  } catch (err) { $("adderr").textContent = err.message; }
+  finally { btn.disabled = false; btn.textContent = "✨ Translate & prepare list"; }
+};
+
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const max = 1100;
+      let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+      if (w > max || h > max) {
+        if (w > h) { h = Math.round((h * max) / w); w = max; }
+        else { w = Math.round((w * max) / h); h = max; }
+      }
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d").drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Could not read image.")); };
+    img.src = url;
+  });
+}
+
+$("addPhotoIn").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  $("adderr").textContent = "";
+  const box = $("addPhotoBox").querySelector("b");
+  const orig = box.textContent;
+  box.textContent = "⏳ Reading words from photo…";
+  try {
+    const dataUrl = await compressPhoto(file);
+    const r = await api("/api/scan-words", "POST", { image: dataUrl });
+    batchItems = (r.items || []).map((x) => ({ front: x.front, back: x.back, sentence: x.sentence || "", on: true }));
+    renderBatch();
+    toast(batchItems.length + " words found — press ✓ to add all");
+  } catch (err) { $("adderr").textContent = err.message; }
+  finally { box.textContent = orig; $("addPhotoIn").value = ""; }
+};
+
+function addShow(mode) {
   addMode = mode;
   const tip = mode === "tip", man = mode === "manual" || mode === "vocab", ed = mode === "edit";
   $("addTitle").textContent = ed ? "Edit word" : mode === "vocab" ? "Save word" : "Add";
   $("addTypeBox").hidden = ed; $("addDeckBox").hidden = ed; if (ed) $("addDeckNew").hidden = true;
+  $("addTabs").hidden = mode !== "manual";
+  setAddTab("single");
   $("addSentBox").hidden = tip; $("addCtx").hidden = !tip; $("addTr").hidden = mode !== "manual";
   $("addFl").textContent = man ? "English word" : "Front"; $("addBl").textContent = man ? "Uzbek meaning" : "Back";
   $("adderr").textContent = "";
@@ -98,14 +225,14 @@ function openAdd() {
     .catch(() => { if (addCtx === ctx) $("addBack").placeholder = "Type the meaning"; });
   if (!$("addDeckNew").hidden) setTimeout(() => $("addDeckNew").focus(), 80);
 }
-function openAddManual(deckId) { // My words: type a word by hand
-  closeTip(); addCtx = null; addShow("manual");
+function openAddManual(deckId) {
+  closeTip(); addCtx = null; batchItems = []; renderBatch(); addShow("manual");
   document.body.appendChild($("addm"));
   setType(ls.get("tbl_type")); fillDecks(deckId || +ls.get("tbl_deck") || 0);
-  $("addFront").value = $("addBack").value = $("addSent").value = ""; $("addBack").placeholder = "";
+  $("addFront").value = $("addBack").value = $("addSent").value = $("addBulkTxt").value = ""; $("addBack").placeholder = "";
   $("addm").hidden = false; setTimeout(() => $("addFront").focus(), 80);
 }
-function openEdit(id) { // the pencil on a flashcard
+function openEdit(id) {
   const c = cards.find((x) => x.id === id); if (!c) return;
   closeTip(); addCtx = null; addShow("edit"); addId = id;
   document.body.appendChild($("addm"));
@@ -113,7 +240,7 @@ function openEdit(id) { // the pencil on a flashcard
   $("addm").hidden = false; setTimeout(() => $("addFront").focus(), 80);
 }
 function closeAdd() { addCtx = null; $("addm").hidden = true; }
-function applyEdit(id, front, back, sentence) { // the same change the server makes: both cards of the word
+function applyEdit(id, front, back, sentence) {
   const c = findCard(id); if (!c) return;
   const main = c.dir === 0 ? c.id : c.nid, en = c.dir === 0 ? front : back, uz = c.dir === 0 ? back : front;
   for (const s of cards) {
@@ -124,7 +251,7 @@ function applyEdit(id, front, back, sentence) { // the same change the server ma
 $("addx").onclick = closeAdd;
 $("addm").addEventListener("mousedown", (e) => { if (e.target === $("addm")) closeAdd(); });
 $("addm").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeAdd(); });
-$("addTr").onclick = async () => { // ✨ translate the English word that was typed
+$("addTr").onclick = async () => {
   const w = $("addFront").value.trim(); if (!w) return $("addFront").focus();
   const b = $("addTr"); b.disabled = true; $("addBack").placeholder = "Translating…"; $("adderr").textContent = "";
   try { const r = await api("/api/translate", "POST", { word: w, sentence: $("addSent").value.trim() }); if (r.meaning) $("addBack").value = r.meaning; }
@@ -134,8 +261,37 @@ $("addTr").onclick = async () => { // ✨ translate the English word that was ty
 $("addf").onsubmit = async (e) => {
   e.preventDefault();
   const er = (t) => ($("adderr").textContent = t);
-  const front = $("addFront").value.trim(), back = $("addBack").value.trim(), isNew = $("addDeck").value === "__new", newName = $("addDeckNew").value.trim();
+  const isNew = $("addDeck").value === "__new", newName = $("addDeckNew").value.trim();
   er("");
+
+  if (addMode === "manual" && (addTab === "list" || addTab === "photo")) {
+    if (isNew && !newName) { $("addDeckNew").focus(); return er("Give the new deck a name."); }
+    if (!batchItems.length && addTab === "list" && $("addBulkTxt").value.trim()) {
+      await $("addBulkParse").onclick();
+      if (!batchItems.length) return;
+    }
+    const chosen = batchItems.filter((x) => x.on && x.front.trim() && x.back.trim()).map((x) => ({
+      front: x.front.trim(), back: x.back.trim(), sentence: (x.sentence || "").trim()
+    }));
+    if (!chosen.length) return er(addTab === "photo" ? "Take a photo first, then press ✓." : "No ready words selected.");
+    const b = $("addok"); b.disabled = true;
+    try {
+      const payload = isNew ? { deck_name: newName, type: addT, items: chosen } : { deck_id: +$("addDeck").value, type: addT, items: chosen };
+      const j = await api("/api/cards/bulk", "POST", payload);
+      if (j.deck) { decks = decks.filter((x) => x.id !== j.deck.id).concat(j.deck); }
+      if (Array.isArray(j.cards) && j.cards.length) cards = cards.concat(j.cards);
+      else await reloadCards();
+      stats = j.stats; if (j.today) setToday(j.today);
+      ls.set("tbl_type", addT); if (j.deck) ls.set("tbl_deck", String(j.deck.id));
+      paintStats(); bump(); markSaved(); saveSnap(); renderWords();
+      closeAdd();
+      toast("Added " + j.added + " words" + (j.skipped ? " (" + j.skipped + " skipped)" : "") + " ✓");
+    } catch (err) { er(err.message); }
+    finally { b.disabled = false; }
+    return;
+  }
+
+  const front = $("addFront").value.trim(), back = $("addBack").value.trim();
   if (!front) return er("Front is empty.");
   if (!back) return er("Back is empty. Type the meaning or wait for the translation.");
   const b = $("addok");
@@ -163,7 +319,7 @@ $("addf").onsubmit = async (e) => {
     await reloadCards();
     ls.set("tbl_type", addT); ls.set("tbl_deck", String(deckId));
     paintStats(); bump(); markSaved();
-    if (addMode === "manual") { // stay open, like Anki, so several words can be added in a row
+    if (addMode === "manual") {
       toast("Saved to “" + deckName(deckId) + "” ✓");
       $("addFront").value = $("addBack").value = $("addSent").value = ""; fillDecks(deckId); $("addFront").focus(); renderWords();
     } else { closeAdd(); toast("Saved to “" + deckName(deckId) + "”"); }

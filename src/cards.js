@@ -89,6 +89,37 @@ export async function saveNote(env, uid, b) {
    Words that are already in My words (any deck) are skipped. The Uzbek meaning and the example come from the dictionary. */
 export const BULK_MAX = 1500;
 export async function bulkAdd(env, uid, b) {
+  if (Array.isArray(b.items)) {
+    const rawItems = b.items.slice(0, 60);
+    if (!rawItems.length) throw new HttpError("Add at least one word.");
+    const deck = b.deck_name ? await newDeck(env, uid, b.deck_name) : await env.DB.prepare("SELECT " + DECK_COLS + " FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();
+    if (!deck) throw new HttpError("Choose a deck first.");
+    const cq = await env.DB.prepare("SELECT front FROM cards WHERE user_id = ?1 AND dir = 0").bind(uid).all();
+    const have = new Set((cq.results || []).map((r) => r.front.toLowerCase()));
+    const items = []; let skipped = 0;
+    for (const r of rawItems) {
+      const front = clean(r && r.front, 80), back = clean(r && r.back, 120);
+      if (!front || !back) continue;
+      if (have.has(front.toLowerCase())) { skipped++; continue; }
+      have.add(front.toLowerCase());
+      items.push({ f: front, b: back, s: clean(r && r.sentence, 400) });
+    }
+    let cards = [];
+    if (items.length) {
+      const now = Date.now(), rev = b.type === "rev";
+      const stm = [
+        env.DB.prepare("INSERT INTO cards(user_id,deck_id,nid,dir,front,back,sentence,due,created) SELECT ?1,?2,0,0,json_extract(value,'$.f'),json_extract(value,'$.b'),json_extract(value,'$.s'),?3,?3 FROM json_each(?4) ORDER BY CAST(key AS INTEGER)")
+          .bind(uid, deck.id, now, JSON.stringify(items)),
+        env.DB.prepare("UPDATE cards SET nid = id WHERE user_id = ?1 AND dir = 0 AND nid = 0").bind(uid),
+      ];
+      if (rev) stm.push(env.DB.prepare("INSERT INTO cards(user_id,deck_id,nid,dir,front,back,sentence,due,created) SELECT user_id,deck_id,nid,1,back,front,sentence,due,created FROM cards WHERE user_id = ?1 AND deck_id = ?2 AND dir = 0 AND created = ?3 AND nid = id ORDER BY id").bind(uid, deck.id, now));
+      stm.push(env.DB.prepare("SELECT " + CARD_COLS + " FROM cards WHERE user_id = ?1 AND deck_id = ?2 AND created = ?3 ORDER BY id").bind(uid, deck.id, now));
+      const res = await env.DB.batch(stm);
+      cards = (res[res.length - 1].results || []).map(outCard);
+    }
+    return { added: items.length, skipped, deck, cards, stats: await stats(env, uid), today: await todayInfo(env, uid) };
+  }
+
   const ids = [...new Set((Array.isArray(b.ids) ? b.ids : []).map((x) => Math.trunc(+x)).filter((x) => x > 0))].slice(0, BULK_MAX);
   if (!ids.length) throw new HttpError("Choose some words first.");
   const deck = b.deck_name ? await newDeck(env, uid, b.deck_name) : await env.DB.prepare("SELECT " + DECK_COLS + " FROM decks WHERE id = ?1 AND user_id = ?2").bind(+b.deck_id || 0, uid).first();

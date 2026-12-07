@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TheBestLearning">
 <title>TheBestLearning</title>
-<link rel="stylesheet" href="/style.css?v=4">
+<link rel="stylesheet" href="/style.css?v=6">
 </head>
 <body class="land">
 
@@ -203,9 +203,30 @@
       </div>
       <label class="lb" id="addDeckBox">Deck <select id="addDeck"></select></label>
       <input id="addDeckNew" type="text" maxlength="40" placeholder="New deck name (e.g. Songs)" autocomplete="off" hidden>
-      <label class="lb"><span id="addFl">Front</span> <input id="addFront" type="text" maxlength="80" autocomplete="off" autocapitalize="none"></label>
-      <label class="lb"><span id="addBl">Back</span> <span class="bk"><input id="addBack" type="text" maxlength="120" autocomplete="off"><button type="button" id="addTr" aria-label="Translate" hidden>✨</button></span></label>
-      <label class="lb" id="addSentBox" hidden>Example sentence (optional) <input id="addSent" type="text" maxlength="200" autocomplete="off"></label>
+      <div class="seg2 addtabs" id="addTabs" hidden>
+        <button type="button" data-m="single" class="on">1 word</button>
+        <button type="button" data-m="list">📋 20+ List</button>
+        <button type="button" data-m="photo">📷 Photo</button>
+      </div>
+      <div id="addSingle">
+        <label class="lb"><span id="addFl">Front</span> <input id="addFront" type="text" maxlength="80" autocomplete="off" autocapitalize="none"></label>
+        <label class="lb"><span id="addBl">Back</span> <span class="bk"><input id="addBack" type="text" maxlength="120" autocomplete="off"><button type="button" id="addTr" aria-label="Translate" hidden>✨</button></span></label>
+        <label class="lb" id="addSentBox" hidden>Example sentence (optional) <input id="addSent" type="text" maxlength="200" autocomplete="off"></label>
+      </div>
+      <div id="addBulkPane" hidden>
+        <div id="addListBox">
+          <textarea id="addBulkTxt" rows="5" placeholder="Paste 20–50 words (one per line):&#10;resilient - chidamli&#10;reluctant - istamaydigan&#10;or just English/Uzbek words and tap ✨"></textarea>
+          <button type="button" class="btn alt sm" id="addBulkParse" style="margin-top:8px">✨ Translate &amp; prepare list</button>
+        </div>
+        <div id="addPhotoBox" hidden>
+          <label class="up" style="margin:0;cursor:pointer"><div class="ic">📷</div><div><b>Take a photo or choose from gallery</b><span>Books, notebooks, or EN/UZ word lists — all extracted at once</span></div><input id="addPhotoIn" type="file" accept="image/*" hidden></label>
+        </div>
+        <div id="addBatchWrap" hidden>
+          <div class="bhead"><label class="bchk"><input type="checkbox" id="addBatchAll" checked> <span id="addBatchCnt">0 words</span></label><button type="button" class="lnk2" id="addBatchClr">Clear</button></div>
+          <div class="blist" id="addBatchList"></div>
+          <p class="hint" style="margin:8px 0 0">All ticked words will be saved at once when you press <b>✓</b> above.</p>
+        </div>
+      </div>
       <p class="ctx" id="addCtx"></p>
       <p id="adderr" role="alert"></p>
     </div>
@@ -226,7 +247,7 @@ addEventListener("error", function (e) { var s = e.target; if (s && s.tagName ==
 <script src="/js/mkv.js"></script>
 <script src="/js/subs.js"></script>
 <script src="/js/captions.js"></script>
-<script src="/js/tip.js"></script>
+<script src="/js/tip.js?v=6"></script>
 <script src="/js/words.js"></script>
 <script src="/js/review.js"></script>
 <script src="/js/today.js"></script>
