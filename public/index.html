@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TheBestLearning">
 <title>TheBestLearning</title>
-<link rel="stylesheet" href="/style.css?v=6">
+<link rel="stylesheet" href="/style.css?v=7">
 </head>
 <body class="land">
 
@@ -219,7 +219,11 @@
           <button type="button" class="btn alt sm" id="addBulkParse" style="margin-top:8px">✨ Translate &amp; prepare list</button>
         </div>
         <div id="addPhotoBox" hidden>
-          <label class="up" style="margin:0;cursor:pointer"><div class="ic">📷</div><div><b>Take a photo or choose from gallery</b><span>Books, notebooks, or EN/UZ word lists — all extracted at once</span></div><input id="addPhotoIn" type="file" accept="image/*" hidden></label>
+          <div class="pbtns">
+            <label class="pbtn pri"><span class="pic">📷</span><b>Take photo</b><small>Open camera</small><input id="addCamIn" type="file" accept="image/*" capture="environment" hidden></label>
+            <label class="pbtn"><span class="pic">🖼</span><b>Gallery</b><small>Choose photo</small><input id="addPhotoIn" type="file" accept="image/*" hidden></label>
+          </div>
+          <p class="hint" id="addPhotoSt" style="margin:8px 0 0;text-align:center">Point camera at a book or notebook — all words are extracted at once.</p>
         </div>
         <div id="addBatchWrap" hidden>
           <div class="bhead"><label class="bchk"><input type="checkbox" id="addBatchAll" checked> <span id="addBatchCnt">0 words</span></label><button type="button" class="lnk2" id="addBatchClr">Clear</button></div>
@@ -247,7 +251,7 @@ addEventListener("error", function (e) { var s = e.target; if (s && s.tagName ==
 <script src="/js/mkv.js"></script>
 <script src="/js/subs.js"></script>
 <script src="/js/captions.js"></script>
-<script src="/js/tip.js?v=6"></script>
+<script src="/js/tip.js?v=7"></script>
 <script src="/js/words.js"></script>
 <script src="/js/review.js"></script>
 <script src="/js/today.js"></script>

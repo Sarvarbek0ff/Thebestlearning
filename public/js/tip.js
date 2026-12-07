@@ -109,7 +109,7 @@ $("addBatchAll").onchange = () => {
   batchItems.forEach((x) => (x.on = v));
   renderBatch();
 };
-$("addBatchClr").onclick = () => { batchItems = []; $("addBulkTxt").value = ""; $("addPhotoIn").value = ""; renderBatch(); };
+$("addBatchClr").onclick = () => { batchItems = []; $("addBulkTxt").value = ""; $("addPhotoIn").value = ""; if ($("addCamIn")) $("addCamIn").value = ""; renderBatch(); };
 $("addBatchList").addEventListener("input", (e) => {
   const row = e.target.closest(".brow"); if (!row) return;
   const it = batchItems[+row.dataset.i]; if (!it) return;
@@ -182,13 +182,14 @@ function compressPhoto(file) {
   });
 }
 
-$("addPhotoIn").onchange = async (e) => {
-  const file = e.target.files && e.target.files[0];
+async function handlePhotoInput(e) {
+  const inp = e.target;
+  const file = inp.files && inp.files[0];
   if (!file) return;
   $("adderr").textContent = "";
-  const box = $("addPhotoBox").querySelector("b");
-  const orig = box.textContent;
-  box.textContent = "⏳ Reading words from photo…";
+  const st = $("addPhotoSt");
+  const orig = st.textContent;
+  st.textContent = "⏳ Reading words from photo…";
   try {
     const dataUrl = await compressPhoto(file);
     const r = await api("/api/scan-words", "POST", { image: dataUrl });
@@ -196,8 +197,10 @@ $("addPhotoIn").onchange = async (e) => {
     renderBatch();
     toast(batchItems.length + " words found — press ✓ to add all");
   } catch (err) { $("adderr").textContent = err.message; }
-  finally { box.textContent = orig; $("addPhotoIn").value = ""; }
-};
+  finally { st.textContent = orig; inp.value = ""; }
+}
+$("addCamIn").onchange = handlePhotoInput;
+$("addPhotoIn").onchange = handlePhotoInput;
 
 function addShow(mode) {
   addMode = mode;

@@ -536,3 +536,10 @@ body.land .lnk{color:#fff;border:1px solid rgba(255,255,255,.5)}
 .bfields input{width:100%;box-sizing:border-box;background:transparent;border:none;border-bottom:1px solid var(--line);padding:3px 2px;font-size:.9rem;color:var(--ink);border-radius:0}
 .bfields input.bb{border-bottom:none;color:var(--muted);font-size:.84rem}
 .brm{background:none;border:none;color:var(--muted);font-size:1.15rem;padding:4px 6px;cursor:pointer}
+
+.pbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:14px 10px;border-radius:14px;background:var(--bg);border:1px solid var(--line);cursor:pointer;text-align:center}
+.pbtn.pri{border-color:var(--a);background:rgba(59,110,245,.1)}
+.pbtn .pic{font-size:1.5rem;line-height:1.1}
+.pbtn b{font-size:.92rem;color:var(--ink)}
+.pbtn small{font-size:.76rem;color:var(--muted)}
