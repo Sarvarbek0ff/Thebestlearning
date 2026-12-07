@@ -1,23 +1,28 @@
-/* TheBestLearning – English -> Uzbek translation */
+/* TheBestLearning – English -> Uzbek translation (v4: natural dialogue & contextual precision) */
 import { cacheGet, cachePut, ck } from "./db.js";
 import { gemini } from "./gemini.js";
 import { HttpError, clean } from "./util.js";
 
-// Smart contextual English -> Uzbek translator (v3).
-// The versioned cache keys intentionally avoid reusing older, low-quality translations.
+const UZ_STYLE_RULES = `Uzbek style & accuracy rules (STRICT):
+- Write in natural, modern, spoken Uzbek (Latin script). Always use proper Uzbek letters: o‘, g‘ (with ‘) and tutuq belgisi ’ (e.g., ma’no, san’at).
+- NEVER translate English idioms or phrases word-for-word (no Russian/English calques):
+  * "totally fine" -> "hammasi joyida" or "hammasi yaxshi bo‘ladi" (NEVER "butunlay yaxshi")
+  * "I want to be with you" -> "sen bilan birga bo‘lishni xohlayman" (NEVER archaic "yoring bo‘lish")
+  * "we're just friends" -> "biz shunchaki do‘stmiz" (pay close attention to suffixes: do‘stmiz = we are friends, do‘stimiz = our friend)
+- Match the speaker's register and age (casual "sen" among friends/peers, polite "siz" for strangers/elders).`;
+
 const SYS_WORD = `You are an expert English-to-Uzbek (Latin script) translator and English language teacher.
 Translate the SELECTED WORD or expression according to its exact meaning in the FULL SENTENCE.
 
 Rules:
-- Context is more important than the first dictionary meaning.
-- Detect phrasal verbs (give up, look after), idioms, collocations and multi-word expressions.
+- Context overrides the first dictionary meaning.
+- Detect phrasal verbs (give up, look after, end up), idioms, collocations and multi-word expressions.
 - If the selected word belongs to a phrasal verb or fixed expression, translate the WHOLE expression and identify it.
 - Identify the selected word's part of speech and base/dictionary form (lemma). Preserve tense/person in the Uzbek translation where natural.
 - Do not translate names, filler words or grammatical words unnaturally; explain their role briefly when needed.
-- Use natural, fluent Uzbek in Latin script. Write Uzbek apostrophes as o‘ and g‘.
 - Do not invent context. If the sentence is insufficient, say so in the explanation and lower confidence.
 - Give alternatives only when they are genuinely plausible in this context, not a list of unrelated dictionary meanings.
-- Examples must be short, natural and correctly translated.
+${UZ_STYLE_RULES}
 
 Return ONLY valid JSON with exactly these keys:
 {
@@ -67,13 +72,12 @@ function normalizeWordDetails(obj, word, rawText = "") {
   };
 }
 
-// Returns the full smart-translation object. Cache format is JSON and is isolated from old cache entries.
 export async function translateWordDetails(env, word, sentence) {
   word = clean(word, 60);
   sentence = clean(sentence, 600);
   if (!word) throw new HttpError("Choose an English word first.");
   if (!sentence) sentence = word;
-  const key = await ck("wd3", word.toLowerCase(), sentence.toLowerCase());
+  const key = await ck("wd4", word.toLowerCase(), sentence.toLowerCase());
   const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
   if (hit) {
     try {
@@ -85,7 +89,7 @@ export async function translateWordDetails(env, word, sentence) {
   const userPrompt = `Selected text: ${word}\nFull sentence: ${sentence}\n\nTranslate the selected text as it is used here. If it is part of a phrasal verb, idiom or fixed expression, identify and translate that expression. Return the required JSON.`;
   let lastError = null;
   try {
-    const raw = await gemini(env, SYS_WORD, userPrompt, 500, 14000);
+    const raw = await gemini(env, SYS_WORD, userPrompt, 550, 14000);
     const details = normalizeWordDetails(parseJsonObject(raw), word, raw);
     if (details) {
       await cachePut(env, [[key, JSON.stringify(details)]]).catch(() => {});
@@ -94,13 +98,12 @@ export async function translateWordDetails(env, word, sentence) {
     lastError = new Error("The translator returned an unreadable answer. Please tap the word again.");
   } catch (e) { lastError = e; }
 
-  // Workers AI is a fallback if Gemini is unavailable. Keep the response useful even if it returns plain text.
   if (env.AI) {
     for (const model of ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"]) {
       try {
         const r = await env.AI.run(model, {
           messages: [{ role: "system", content: SYS_WORD }, { role: "user", content: userPrompt }],
-          max_tokens: 500
+          max_tokens: 550
         });
         const raw = String((r && r.response) || "");
         const details = normalizeWordDetails(parseJsonObject(raw), word, raw);
@@ -114,37 +117,33 @@ export async function translateWordDetails(env, word, sentence) {
   throw lastError || new Error("Translation failed.");
 }
 
-// Backward-compatible helper for existing code that only needs a short Uzbek meaning.
-async function translateWord(env, word, sentence) {
+export async function translateWord(env, word, sentence) {
   return (await translateWordDetails(env, word, sentence)).translation;
 }
 
-// Words are cut exactly like the browser cuts them (split on spaces, punctuation removed at both ends), so every tapped word finds its translation.
 const normWord = (w) => w.replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, "");
-const SKIP = new Set(["a", "an", "the"]); // the browser answers these itself
+const SKIP = new Set(["a", "an", "the"]);
 
-// One word, short answer: the fast path for a tap that the line batch has not covered yet. It shares its cache keys with translateWords.
-const SYS_QUICK = `Translate the SELECTED English word or expression into Uzbek (Latin script, write o‘ and g‘), exactly as it is used in the FULL SENTENCE. If it is part of a phrasal verb, idiom or fixed expression, translate the whole expression. Answer with the Uzbek meaning only (1-6 words), nothing else.`;
+const SYS_QUICK = `Translate the SELECTED English word or expression into natural Uzbek (Latin script, write o‘ and g‘), matching its exact meaning and grammatical role in the FULL SENTENCE. If it is part of a phrasal verb, idiom or fixed expression, translate the whole expression naturally (no word-for-word calques). Answer with the Uzbek meaning only (1-6 words), nothing else.`;
 export async function translateQuick(env, word, sentence) {
   word = normWord(clean(word, 60).toLowerCase());
   sentence = clean(sentence, 600) || word;
   if (!word) throw new HttpError("Choose an English word first.");
-  const key = await ck("w3", word, sentence.toLowerCase());
+  const key = await ck("w4", word, sentence.toLowerCase());
   const hit = (await cacheGet(env, [key]).catch(() => ({})))[key];
   if (hit) return hit;
-  const raw = await gemini(env, SYS_QUICK, "Selected text: " + word + "\nFull sentence: " + sentence, 60, 9000);
+  const raw = await gemini(env, SYS_QUICK, "Selected text: " + word + "\nFull sentence: " + sentence, 80, 9000);
   const v = clean(raw.split("\n")[0], 100).replace(/[*_`]/g, "").replace(/^["“”\s]+|["“”\s]+$/g, "");
   if (!v) throw new Error("The translator returned nothing.");
   await cachePut(env, [[key, v]]).catch(() => {});
   return v;
 }
 
-// All words of one subtitle line in ONE request, so the next taps in that line are instant.
 export async function translateWords(env, sentence) {
   sentence = clean(sentence, 600);
   const words = [...new Set(sentence.toLowerCase().split(" ").map(normWord).filter((w) => w && !SKIP.has(w)))].slice(0, 40);
   if (!words.length) return {};
-  const keys = await Promise.all(words.map((w) => ck("w3", w, sentence.toLowerCase())));
+  const keys = await Promise.all(words.map((w) => ck("w4", w, sentence.toLowerCase())));
   const hits = await cacheGet(env, keys).catch(() => ({}));
   const out = {}, todo = [];
   words.forEach((w, i) => {
@@ -153,7 +152,7 @@ export async function translateWords(env, sentence) {
     else todo.push(w);
   });
   if (todo.length) {
-    const system = `You are an expert English-Uzbek contextual translator. For every listed target word, infer its exact meaning from the complete sentence. Detect phrasal verbs, idioms and fixed expressions; do not use an unrelated dictionary meaning. Use natural Uzbek Latin script with o‘ and g‘. Return ONLY a valid JSON object mapping every exact lowercase target word to a concise Uzbek meaning (1-6 words). Include every target key; no extra keys or markdown.`;
+    const system = `You are an expert English-Uzbek contextual translator. For every listed target word, infer its exact meaning from the complete sentence. Detect phrasal verbs, idioms and fixed expressions; do not use an unrelated dictionary meaning or literal calque. Use natural Uzbek Latin script with o‘ and g‘. Return ONLY a valid JSON object mapping every exact lowercase target word to a concise Uzbek meaning (1-6 words). Include every target key; no extra keys or markdown.`;
     let obj = null;
     try {
       const txt = await gemini(env, system,
@@ -169,27 +168,31 @@ export async function translateWords(env, sentence) {
       }
     }
     await cachePut(env, put).catch(() => {});
-    // A word the model skipped is not retried here (that made the whole line wait). The browser asks for that single word instead.
   }
   return out;
 }
 
-// Whole subtitle lines. Lines that were translated before come from the cache.
 export async function translateLines(env, lines) {
-  const keys = await Promise.all(lines.map((l) => ck("l3", l)));
+  const keys = await Promise.all(lines.map((l) => ck("l4", l)));
   const hits = await cacheGet(env, keys).catch(() => ({}));
   const out = lines.map((l, i) => hits[keys[i]] || "");
   const idx = out.map((v, i) => (v ? -1 : i)).filter((i) => i >= 0);
-  // Smaller batches improve JSON reliability and reduce truncation on long subtitle selections.
+  const sysLines = `You are a professional English-to-Uzbek subtitle translator for movies, anime, and videos.
+The input JSON array contains CONSECUTIVE subtitle lines from the same scene/video—use the surrounding lines to understand who is speaking to whom, gender/age tone, pronouns, and emotional nuance.
+${UZ_STYLE_RULES}
+- Preserve negation, questions, names, and speaker intent accurately.
+- Keep each subtitle line concise, natural, and easy to read while watching.
+- Return ONLY a valid JSON array of Uzbek strings in the exact same order and length as the input, with no markdown or commentary.`;
+
   for (let offset = 0; offset < idx.length; offset += 10) {
     const batch = idx.slice(offset, offset + 10);
     try {
       const txt = await gemini(
         env,
-        `Translate English subtitle lines into fluent, natural Uzbek (Latin script; use o‘ and g‘). Preserve the original meaning, tone, negation, names and speaker intent. Translate idioms and phrasal verbs by meaning, not word-for-word. Do not add explanations. Return ONLY a valid JSON array of Uzbek strings in exactly the same order and length as the input.`,
+        sysLines,
         JSON.stringify(batch.map((i) => lines[i])),
-        1800,
-        14000
+        2000,
+        15000
       );
       let arr = null;
       const a = txt.indexOf("[");
@@ -203,9 +206,7 @@ export async function translateLines(env, lines) {
         });
         await cachePut(env, put).catch(() => {});
       }
-    } catch (e) {
-      // Keep failed lines empty; the client can retry without receiving a misleading translation.
-    }
+    } catch (e) {}
   }
   return out;
 }
