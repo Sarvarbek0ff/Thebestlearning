@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#3b6ef5">
+<meta name="theme-color" content="#FBF4E4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
@@ -11,12 +14,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="TheBestLearning">
 <title>TheBestLearning</title>
-<link rel="stylesheet" href="/style.css?v=10">
+<link rel="stylesheet" href="/style.css?v=20">
 </head>
 <body class="land">
 
 <header id="top">
-  <button class="logo" id="logo" aria-label="TheBestLearning home"><span class="lg">T</span><b>TheBestLearning</b></button>
+  <button class="logo" id="logo" aria-label="TheBestLearning home"><span class="lg"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"><polygon points="12,2.5 14.8,5.2 18.7,5.3 18.8,9.2 21.5,12 18.8,14.8 18.7,18.7 14.8,18.8 12,21.5 9.2,18.8 5.3,18.7 5.2,14.8 2.5,12 5.2,9.2 5.3,5.3 9.2,5.2"/></svg></span><b>TheBestLearning</b></button>
   <div id="topr">
     <button id="stk" hidden title="Daily streak"><span>🔥</span><b id="sk">0</b></button>
     <button id="pill" hidden title="My words"><span>📚</span><b id="pc">0</b><span class="plus">+1</span></button>
@@ -27,15 +30,25 @@
 <!-- ============ LANDING ============ -->
 <section id="landing">
   <video id="bgv" autoplay muted loop playsinline preload="auto" hidden></video>
-  <div id="demo" aria-hidden="true"><div class="fake"></div><div id="dl"></div></div>
-  <div class="shade"></div>
+  <div id="demo" aria-hidden="true" hidden><div class="fake"></div><div id="dl"></div></div>
   <div class="hero">
-    <h1>Learn English from real videos, word by word.</h1>
+    <h1>Learn English from real videos, <mark>word by word.</mark></h1>
+    <p class="lsub">Watch anything in English. Tap a word, see what it means in Uzbek, save it. We bring it back right before you forget.</p>
+    <div class="lcard" aria-hidden="true">
+      <div class="lctop"><span class="lcplay">▶</span><span class="lcspd">1.0×</span></div>
+      <div class="lcbar">She looked really <mark>exhausted</mark> today.</div>
+      <div class="lcpop">
+        <div class="lcph"><b>exhausted</b><span class="lcb2">B2</span></div>
+        <div class="lcpm">charchagan, holdan toygan</div>
+        <div class="lcpb">+ Save</div>
+      </div>
+    </div>
     <div class="cta">
       <button class="btn" id="cs">Get started free</button>
-      <div class="orl">or</div>
+      <div class="orl"><span>or</span></div>
       <button class="btn alt" id="cl">Log in</button>
     </div>
+    <div class="lfoot"><span>★ Free</span><span>★ Works offline</span><span>★ Install on your phone</span></div>
   </div>
 </section>
 
@@ -47,9 +60,9 @@
     <p class="sub" id="asub">Log in to continue learning.</p>
     <div class="tabs"><button type="button" id="tl" class="on">Log in</button><button type="button" id="ts">Sign up</button></div>
     <div class="f">
-      <input id="nm" name="name" type="text" placeholder="Your name" autocomplete="name" hidden>
-      <input id="em" name="email" type="email" placeholder="Email" autocomplete="email" inputmode="email" autocapitalize="none">
-      <div class="pw" id="pwbox"><input id="pw" name="password" type="password" placeholder="Password (6+ characters)" autocomplete="current-password"><button type="button" id="eye">Show</button></div>
+      <label class="flb" id="nmlb" hidden>Your name<input id="nm" name="name" type="text" placeholder="Sarvarbek" autocomplete="name"></label>
+      <label class="flb">Email<input id="em" name="email" type="email" placeholder="sarvar@mail.uz" autocomplete="email" inputmode="email" autocapitalize="none"></label>
+      <label class="flb" id="pwlb">Password<div class="pw" id="pwbox"><input id="pw" name="password" type="password" placeholder="6+ characters" autocomplete="current-password"><button type="button" id="eye">Show</button></div></label>
     </div>
     <button type="button" class="lnk2" id="fg" hidden>Forgot password?</button>
     <p id="err" role="alert"></p>
@@ -61,7 +74,8 @@
     <h2 id="ct">Check your email</h2>
     <p class="sub" id="csub"></p>
     <div class="f">
-      <input id="ccode" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code">
+      <div class="otp" id="otpbox"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 1"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 2"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 3"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 4"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 5"><input type="text" inputmode="numeric" maxlength="1" aria-label="Digit 6"></div>
+      <input id="ccode" name="code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="6-digit code" autocomplete="one-time-code" hidden>
       <div class="pw" id="cpwbox" hidden><input id="cpw" type="password" placeholder="New password (6+ characters)" autocomplete="new-password"><button type="button" id="ceye">Show</button></div>
     </div>
     <p id="cerr" class="ferr" role="alert"></p>
