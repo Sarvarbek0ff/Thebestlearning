@@ -425,3 +425,7 @@ body.land #top{background:var(--bg);color:var(--ink)}
   #sbar,#selbar{left:92px;bottom:0;max-width:none}
   #toast{bottom:28px}
 }
+.cic{width:38px;height:38px;border-radius:11px;border:2px solid var(--ink);box-shadow:2px 2px 0 var(--ink);display:grid;place-items:center;flex:none;color:var(--ink)}
+.vc2 button{padding:11px 12px;gap:11px}
+.vc3 button{padding:11px 10px;gap:8px}
+.vc3 .cic{width:34px;height:34px;border-radius:10px}

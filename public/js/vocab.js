@@ -7,14 +7,43 @@
 let adm = false; // the admin can upload vocab.json (Profile)
 const V = { items: [], list: [], byId: new Map(), lc: {}, cnt: {}, irr: {}, rnd: [], ver: "", ready: false, err: "", loadP: null,
   mode: ls.get("tbl_vmode") === "cats" ? "cats" : "search", cat: null, catN: 120, q: "", open: null, rs: [], ai: null, busy: false, cache: new Map(), sel: null };
-const LV = [["A1", "Beginner", "#22c55e,#16a34a"], ["A2", "Elementary", "#14b8a6,#0d9488"], ["B1", "Intermediate", "#3b82f6,#2563eb"], ["B2", "Upper-Int.", "#6366f1,#4f46e5"], ["C1", "Advanced", "#8b5cf6,#7c3aed"], ["C2", "Mastery", "#ec4899,#db2777"]];
+const LV = [["A1", "Beginner", "#5CE0A6"], ["A2", "Elementary", "#93F0C7"], ["B1", "Intermediate", "#6EC6FF"], ["B2", "Upper-Int.", "#FFA6D5"], ["C1", "Advanced", "#FF5A36"], ["C2", "Mastery", "#FFD93D"]];
+const VSVG = {
+  star: '<polygon points="12 2 15.1 8.3 22 9.3 17 14.2 18.2 21 12 17.8 5.8 21 7 14.2 2 9.3 8.9 8.3 12 2"/>',
+  tag: '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z"/><circle cx="7" cy="7" r="1.5"/>',
+  bolt: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  swap: '<polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+  spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"/>',
+  chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  puzzle: '<path d="M19.4 13H21v6a2 2 0 0 1-2 2h-6v-1.6a2.4 2.4 0 1 0-4.8 0V21H5a2 2 0 0 1-2-2v-6h1.6a2.4 2.4 0 1 0 0-4.8H3V5a2 2 0 0 1 2-2h4v1.6a2.4 2.4 0 1 0 4.8 0V3h4a2 2 0 0 1 2 2v4h-1.6a2.4 2.4 0 1 0 0 4.8z"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/>',
+  flame: '<path d="M12 2c.5 4-3 6-3 10a5 5 0 0 0 10 0c0-2.5-1.5-4.5-3-6-.2 2-1.5 3-2.5 3 0-2.5.5-5-1.5-7z"/>',
+  brief: '<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+  cpu: '<rect x="3" y="4" width="18" height="12" rx="2"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/>',
+  home: '<path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>',
+  shirt: '<path d="M20.4 6.6L16 3H8L3.6 6.6 6 10l2-1v11h8V9l2 1 2.4-3.4z"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10z"/><path d="M2 21c0-3 1.9-5.5 5.1-6"/>',
+  cup: '<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.3l7.8-7.8 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+  users: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/>',
+  bag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  plane: '<path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+  pin: '<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',
+  trophy: '<path d="M6 9H4a2 2 0 0 1-2-2V5h4"/><path d="M18 9h2a2 2 0 0 0 2-2V5h-4"/><path d="M6 3h12v7a6 6 0 0 1-12 0V3z"/><line x1="12" y1="16" x2="12" y2="21"/><line x1="8" y1="21" x2="16" y2="21"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+};
+const vic = (k, bg) => '<span class="cic" style="background:' + bg + '"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">' + (VSVG[k] || VSVG.star) + '</svg></span>';
 const VG = [
-  { t: "Collections", c: "vc2 star", it: [["core", "⭐", "Core words"]] },
-  { t: "Parts of speech", c: "vc3", it: [["pos_noun", "🏷️", "Nouns"], ["pos_verb", "🏃", "Verbs"], ["pos_irr", "↔️", "Irregular verbs"], ["pos_adj", "🎨", "Adjectives"], ["pos_advprep", "⚡", "Adverbs & prepositions"], ["pos_other", "➕", "Other"]] },
-  { t: "Phrases & expressions", c: "vc2", it: [["phr_pv", "🔗", "Phrasal verbs"], ["phr_idm", "💬", "Idioms"], ["phr_col", "🧩", "Collocations"], ["phr_phr", "👋", "Everyday phrases"], ["phr_slang", "😎", "Slang & informal"], ["formal", "💼", "Formal words"]] },
-  { t: "Topics", c: "vc2", it: [["top_school", "🎒", "School & subjects"], ["top_tech", "💻", "Technology & internet"], ["top_home", "🏠", "Home & household"], ["top_clothes", "👗", "Clothes & fashion"], ["top_animals", "🐾", "Animals & nature"], ["top_food", "🍎", "Food & drinks"], ["top_body", "🩺", "Body & health"], ["top_family", "👨‍👩‍👧", "Family & people"], ["top_emotions", "😊", "Emotions & character"], ["top_jobs", "💼", "Jobs & business"], ["top_money", "🛍️", "Money & shopping"], ["top_travel", "✈️", "Travel & transport"], ["top_city", "🏙️", "City & places"], ["top_sport", "⚽", "Sport & entertainment"], ["top_weather", "🌦️", "Weather, space & ecology"]] },
+  { t: "Collections", c: "vc2 star", it: [["core", "star", "#FFFFFF", "Core words"]] },
+  { t: "Parts of speech", c: "vc3", it: [["pos_noun", "tag", "#6EC6FF", "Nouns"], ["pos_verb", "bolt", "#FF5A36", "Verbs"], ["pos_irr", "swap", "#FFA6D5", "Irregular verbs"], ["pos_adj", "spark", "#5CE0A6", "Adjectives"], ["pos_advprep", "compass", "#FFD93D", "Adverbs & prepositions"], ["pos_other", "grid", "#EFE6D2", "Other"]] },
+  { t: "Phrases & expressions", c: "vc2", it: [["phr_pv", "link", "#6EC6FF", "Phrasal verbs"], ["phr_idm", "chat", "#FFA6D5", "Idioms"], ["phr_col", "puzzle", "#5CE0A6", "Collocations"], ["phr_phr", "smile", "#FFD93D", "Everyday phrases"], ["phr_slang", "flame", "#FF5A36", "Slang & informal"], ["formal", "brief", "#EFE6D2", "Formal words"]] },
+  { t: "Topics", c: "vc2", it: [["top_school", "book", "#FFD93D", "School & subjects"], ["top_tech", "cpu", "#6EC6FF", "Technology & internet"], ["top_home", "home", "#5CE0A6", "Home & household"], ["top_clothes", "shirt", "#FFA6D5", "Clothes & fashion"], ["top_animals", "leaf", "#5CE0A6", "Animals & nature"], ["top_food", "cup", "#FF5A36", "Food & drinks"], ["top_body", "heart", "#FFA6D5", "Body & health"], ["top_family", "users", "#FFD93D", "Family & people"], ["top_emotions", "smile", "#6EC6FF", "Emotions & character"], ["top_jobs", "brief", "#EFE6D2", "Jobs & business"], ["top_money", "bag", "#5CE0A6", "Money & shopping"], ["top_travel", "plane", "#6EC6FF", "Travel & transport"], ["top_city", "pin", "#FF5A36", "City & places"], ["top_sport", "trophy", "#FFD93D", "Sport & entertainment"], ["top_weather", "sun", "#FFA6D5", "Weather, space & ecology"]] },
 ];
-const CATN = {}; LV.forEach((x) => (CATN["lv_" + x[0].toLowerCase()] = "Level " + x[0] + " · " + x[1])); VG.forEach((g) => g.it.forEach((c) => (CATN[c[0]] = c[2])));
+const CATN = {}; LV.forEach((x) => (CATN["lv_" + x[0].toLowerCase()] = "Level " + x[0] + " · " + x[1])); VG.forEach((g) => g.it.forEach((c) => (CATN[c[0]] = c[3])));
 // a word without apostrophes, signs or capitals: o‘zbek, o'zbek and ozbek are the same
 const fold = (s) => String(s || "").toLowerCase().replace(/[ʻʼ‘’`´']/g, "").replace(/[—\/,;.()!?]+/g, " ").replace(/\s+/g, " ").trim();
 const vrec = () => { try { return JSON.parse(ls.get("tbl_vrec") || "[]"); } catch (e) { return []; } };
@@ -91,25 +120,25 @@ function vocHomeHTML() {
   if (!V.list.length) h += '<div class="vmsg"><p>The dictionary is empty for now.' + (adm ? " Upload vocab.json in Profile → Vocabulary admin." : "") + "</p><p>You can still search: new words are made by AI.</p></div>";
   if (rec.length) h += '<div class="vh4">Recent</div><div class="vchips">' + rec.map((o) => '<button data-id="' + o.id + '">' + esc(o.w) + "</button>").join("") + "</div>";
   const ex = V.rnd.map((id) => V.byId.get(id)).filter(Boolean);
-  if (ex.length) h += '<div class="vh4">Explore<button id="vshuf">🔀 Shuffle</button></div><div class="vrows">' + ex.map(vrow).join("") + "</div>";
+  if (ex.length) h += '<div class="vh4">Explore<button id="vshuf">Shuffle</button></div><div class="vrows">' + ex.map(vrow).join("") + "</div>";
   return h + '<p class="hint" style="margin-top:16px;text-align:center">Search in English or Uzbek: <b>apple</b>, <b>olma</b>, <b>give up</b>, <b>went</b></p>';
 }
 function vocResultsHTML() {
   const q = V.q.trim(), rs = (V.rs = vocFind(q)), can = vok(q);
   let h = rs.length ? '<div class="vrows">' + rs.map(vrow).join("") + "</div>" : "";
   if (V.ai) return (V.ai.err ? '<div class="vmsg"><p>' + esc(V.ai.err) + "</p></div>" : '<div class="vmsg"><div class="vsp"></div><p>Making a card for “' + esc(V.ai.q) + "”…</p></div>") + h;
-  if (!rs.length) return '<div class="vmsg"><p>No match for “' + esc(q) + "”</p>" + (can ? '<button class="btn" id="vai">✨ Make a card with AI</button><p class="hint" style="margin-top:10px">AI-made cards are saved for everyone. Up to 20 a day.</p>' : "") + "</div>";
-  if (can && q.length >= 3 && rs[0].wk !== fold(q)) h += '<button class="btn alt vaib" id="vai">✨ Make “' + esc(q) + "” with AI</button>";
+  if (!rs.length) return '<div class="vmsg"><p>No match for “' + esc(q) + "”</p>" + (can ? '<button class="btn" id="vai">Make a card with AI</button><p class="hint" style="margin-top:10px">AI-made cards are saved for everyone. Up to 20 a day.</p>' : "") + "</div>";
+  if (can && q.length >= 3 && rs[0].wk !== fold(q)) h += '<button class="btn alt vaib" id="vai">Make “' + esc(q) + "” with AI</button>";
   return h;
 }
 function vocGroupsHTML() {
   const n = (t) => V.cnt[t] || 0;
   let h = "";
   const lv = LV.filter((x) => n("lv_" + x[0].toLowerCase()));
-  if (lv.length) h += '<div class="vh4">Levels</div><div class="vlv">' + lv.map((x) => '<button data-cat="lv_' + x[0].toLowerCase() + '" style="background:linear-gradient(135deg,' + x[2] + ')"><b>' + x[0] + "</b><small>" + x[1] + "</small><i>" + vwd(n("lv_" + x[0].toLowerCase())) + "</i></button>").join("") + "</div>";
+  if (lv.length) h += '<div class="vh4">Levels</div><div class="vlv">' + lv.map((x) => '<button data-cat="lv_' + x[0].toLowerCase() + '" style="background:' + x[2] + '"><b>' + x[0] + "</b><small>" + x[1] + "</small><i>" + vwd(n("lv_" + x[0].toLowerCase())) + "</i></button>").join("") + "</div>";
   for (const g of VG) {
     const its = g.it.filter((c) => n(c[0])); if (!its.length) continue;
-    h += '<div class="vh4">' + g.t + '</div><div class="' + g.c + '">' + its.map((c) => '<button data-cat="' + c[0] + '"><em>' + c[1] + "</em><span>" + esc(c[2]) + "<small>" + vwd(n(c[0])) + "</small></span></button>").join("") + "</div>";
+    h += '<div class="vh4">' + g.t + '</div><div class="' + g.c + '">' + its.map((c) => '<button data-cat="' + c[0] + '">' + vic(c[1], c[2]) + "<span>" + esc(c[3]) + "<small>" + vwd(n(c[0])) + "</small></span></button>").join("") + "</div>";
   }
   return h || '<div class="vmsg"><p>No categories yet.</p></div>';
 }
@@ -127,7 +156,7 @@ function vocListHTML() {
   const head = '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button><h2>' + esc(CATN[t] || t) + '</h2><span class="vtag">' + vwd(all.length) + "</span></div>";
   const acts = V.sel
     ? '<div class="vact"><button id="vselall">Select all (' + fresh + ')</button><button id="vselx">Cancel</button></div>'
-    : fresh ? '<div class="vact"><button class="p" id="vall">➕ Add all (' + fresh + ')</button><button id="vsel">☑ Select words</button></div>'
+    : fresh ? '<div class="vact"><button class="p" id="vall">+ Add all (' + fresh + ')</button><button id="vsel">Select words</button></div>'
       : '<p class="hint" style="margin:0 0 12px">All the words of this list are in My words ✓</p>';
   return head + acts + '<div class="vrows">' + sh.map(V.sel ? pickRow : vrow).join("") + "</div>" + (all.length > sh.length ? '<button class="btn alt" id="vmore" style="margin-top:12px">Show more</button>' : "");
 }
@@ -138,13 +167,13 @@ function vocCardHTML() {
   const fm = d.forms ? d.forms.split("—").map((x, i) => '<b>V' + (i + 2) + "</b> " + esc(x.trim().replace(/\//g, " / "))).join(" ") : "";
   return '<div class="vtop"><button class="vback" id="vcb" aria-label="Back">←</button></div>'
     + '<article class="vwc"><div class="vt"><h2>' + esc(d.w) + '</h2><button class="say2" data-w="' + esc(d.w) + '" aria-label="Pronounce">🔊</button><button class="vsv' + (sv ? " done" : "") + '" id="vsv">' + (sv ? "✓ Saved" : "+ Save") + "</button></div>"
-    + '<div class="vm">' + (d.ipa ? '<span class="vipa">' + esc(d.ipa) + "</span>" : "") + '<span class="vtag">' + esc(d.pos) + "</span>" + (d.lvl ? '<span class="vtag g">' + d.lvl + "</span>" : "") + (d.reg ? '<span class="vtag">' + esc(d.reg) + "</span>" : "") + (d.ai ? '<span class="vtag ai">✨ AI</span>' : "") + "</div>"
+    + '<div class="vm">' + (d.ipa ? '<span class="vipa">' + esc(d.ipa) + "</span>" : "") + '<span class="vtag">' + esc(d.pos) + "</span>" + (d.lvl ? '<span class="vtag g">' + d.lvl + "</span>" : "") + (d.reg ? '<span class="vtag">' + esc(d.reg) + "</span>" : "") + (d.ai ? '<span class="vtag ai">AI</span>' : "") + "</div>"
     + (fm ? '<div class="vforms">' + fm + "</div>" : "")
     + '<div class="vu">' + esc(d.uz) + "</div>"
     + (full ? (d.df ? '<div class="vd">' + esc(d.df) + "</div>" : "")
       + (d.ex ? '<div class="vex"><button class="say2" data-w="' + esc(d.ex) + '" aria-label="Pronounce the sentence">🔊</button><div>' + esc(d.ex) + (d.exu ? "<small>" + esc(d.exu) + "</small>" : "") + "</div></div>" : "")
       + (d.syn.length ? '<div class="vh4" style="margin-top:14px">Synonyms</div><div class="vsyn">' + d.syn.map((s) => '<button data-syn="' + esc(s) + '">' + esc(s) + "</button>").join("") + "</div>" : "")
-      + (d.note ? '<div class="vnote">💡 ' + esc(d.note) + "</div>" : "") : '<div class="vsk"></div><div class="vsk s2"></div>')
+      + (d.note ? '<div class="vnote">' + esc(d.note) + "</div>" : "") : '<div class="vsk"></div><div class="vsk s2"></div>')
     + "</article>" + (d.ai ? '<p class="hint">This card was made by AI. It may have small mistakes.</p>' : "");
 }
 function vocRender() {
