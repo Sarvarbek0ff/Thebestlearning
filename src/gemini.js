@@ -2,7 +2,7 @@
 
 /* ---------- AI helpers ---------- */
 // Every model has its own free quota. If one is used up (429) the next one is tried, so a tap rarely fails.
-const GEM_MODELS = ["gemini-2.5-flash", "gemini-flash-latest", "gemini-2.5-flash-lite", "gemini-flash-lite-latest"];
+const GEM_MODELS = ["gemini-3.5-flash", "gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 const cool = {}; // model -> time until which it is skipped after a 429
 // Newer Gemini models reject thinkingBudget:0 and thinkingLevel:"minimal" with a generic
 // "Request contains an invalid argument." Word translation does not need thinking.
